@@ -1,5 +1,5 @@
-// The home-screen icons. docs/icon-512.png is the master (the artwork: a dark background
-// with graded blue plates on a grey bar); the other two sizes are made from it so they cannot
+// The home-screen icons. docs/icon-512.png is the master (the artwork: the volt tick-V on the
+// moss ground, drawn from tools/icon.svg); the other two sizes are made from it so they cannot
 // drift apart. Replace the 512 and run: node tools/make-icons.mjs
 //
 // Every icon must be an opaque full square. iOS rounds the corners itself and paints any
