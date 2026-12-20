@@ -1464,6 +1464,21 @@ console.log('Section buttons on the long tabs');
   await tapTab(sn, 'progress');
   const progNav = await sn.locator('.subnav button').allTextContents();
   ok(progNav[0] === 'Training maxes' && progNav.includes('Sets this week'), 'Progress: the training maxes and every card below (' + progNav.join(', ') + ')');
+  const order = () => sn.evaluate(() => [...document.querySelector('#app main').children].slice(0, 2).map(e => e.matches('.seg[role="tablist"]') ? 'switch' : e.className).join(' then '));
+  ok((await order()) === 'switch then subnav', 'the view switch comes first and the sections sit under it (' + await order() + ')');
+  await sn.click('[data-action="prog-view"][data-view="amrap"]');
+  const amrapNav = await sn.locator('.subnav button').allTextContents();
+  ok(amrapNav.join('|') === 'What your AMRAP buys|Training max', 'AMRAP & ledger has its own section buttons (' + amrapNav.join(', ') + ')');
+  ok((await order()) === 'switch then subnav', 'laid out the same way as Climb');
+  const segs = await sn.evaluate(() => {
+    const a = document.querySelector('.seg[role="tablist"] button'), b = document.querySelector('.subnav button');
+    return [a, b].map(x => getComputedStyle(x)).map(c => [c.minHeight, c.fontSize, c.borderTopLeftRadius].join(' '));
+  });
+  ok(segs[0] === segs[1], 'the section buttons are the same segmented control as the switch (' + segs.join(' / ') + ')');
+  await sn.click('.subnav [data-subnav="1"]');
+  await sn.waitForTimeout(500);
+  ok((await sn.locator('.subnav button.on').textContent()) === 'Training max', 'a tap there goes to the ledger and lights its button');
+  await sn.click('[data-action="prog-view"][data-view="climb"]');
   await sn.close();
 }
 

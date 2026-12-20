@@ -92,13 +92,16 @@ body.kb-open .tabs{visibility:hidden}
 .undo-bar[hidden]{display:none}
 .pin-note{margin:6px 0 0;font-size:14px;color:var(--text)}
 .pin-note[hidden]{display:none}
-.subnav{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px 0;margin:0 0 10px;background:var(--bg);border-bottom:1px solid var(--line)}
-.subnav::-webkit-scrollbar{display:none}
-.subnav button{flex:none;min-height:36px;padding:0 14px;border-radius:999px;font-size:13px;white-space:nowrap;text-transform:none;letter-spacing:0}
-.subnav button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.subnav{position:sticky;top:0;z-index:5;padding:8px 0;margin:0 0 12px;background:var(--bg)}
+.subnav-row{position:relative;display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;border:1px solid var(--line);background:var(--bg)}
+.subnav-row::-webkit-scrollbar{display:none}
+.subnav button{flex:1 0 auto;border:0;border-left:1px solid var(--line);border-radius:0;min-height:44px;padding:4px 14px;font-size:13px;white-space:nowrap;text-transform:none;letter-spacing:0;background:transparent}
+.subnav button:first-child{border-left:0}
+.subnav button.on{background:var(--accent);color:var(--on-accent,#fff);font-weight:600}
+.seg+.subnav{margin-top:-14px}
 body.resting .subnav{top:calc(64px + env(safe-area-inset-top))}
-[data-sec]{scroll-margin-top:64px}
-body.resting [data-sec]{scroll-margin-top:calc(128px + env(safe-area-inset-top))}
+[data-sec]{scroll-margin-top:72px}
+body.resting [data-sec]{scroll-margin-top:calc(136px + env(safe-area-inset-top))}
 .pin-note b{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-strong,var(--accent));margin-right:4px}
 .pin-edit{display:block;margin:6px 0 8px;font-size:13px;color:var(--muted)}
 .pin-edit input{display:block;width:100%;margin-top:4px}
@@ -3083,7 +3086,7 @@ details.info .row{margin-top:10px}
       var note = over > 0
         ? over + ' over the standard × ' + fmt(lift.inc) + ' = +' + fmt(capped * lift.inc) + ' ' + u + (over > E.REP_CAP_OVER_STANDARD ? ' (capped at ' + E.REP_CAP_OVER_STANDARD + ' reps over)' : '')
         : over === 0 ? 'Hit the standard: TM holds.' : (-over) + ' under the standard: TM drops ' + fmt(-capped * lift.inc) + ' ' + u + '.';
-      preview = '<div class="card">' +
+      preview = '<div class="card prev-card">' +
         (withNext.length > 1 ? '<div class="seg" role="group" aria-label="Lift">' + withNext.map(function (n) {
           return '<button type="button" class="' + (n === sel ? 'on' : '') + '" data-action="prog-lift" data-lift="' + esc(n) + '">' + esc(n.replace(' Press', '')) + '</button>';
         }).join('') + '</div>' : '') +
@@ -4396,7 +4399,7 @@ details.info .row{margin-top:10px}
     };
     var first = main.firstElementChild && main.firstElementChild.classList.contains('subnav') ? main.children[1] : main.firstElementChild;
     if (tab === 'block' && first && first.querySelector('select')) { add(first, SUBNAV_TABS.block); }
-    if (tab === 'progress') { add(main.querySelector('.prog-head'), SUBNAV_TABS.progress); }
+    if (tab === 'progress') { add(main.querySelector('.prog-head'), SUBNAV_TABS.progress); add(main.querySelector('.prev-card'), 'What your AMRAP buys'); }
     main.querySelectorAll('h2, h3, .card.slotedit').forEach(function (el) {
       if (el.closest('.subnav') || el.closest('.sum-card')) { return; }
       if (el.classList.contains('slotedit')) { add(el, (el.querySelector('.sum-name') || {}).textContent); return; }
@@ -4411,23 +4414,29 @@ details.info .row{margin-top:10px}
     var main = document.querySelector('#app main');
     if (!main || !Object.prototype.hasOwnProperty.call(SUBNAV_TABS, state.ui.tab)) { return; }
     var items = subnavTargets(main, state.ui.tab);
-    if (items.length < 3) { return; }
+    if (items.length < 2) { return; }
     items.forEach(function (it, i) { it.el.setAttribute('data-sec', String(i)); });
     var nav = document.createElement('nav');
     nav.className = 'subnav';
     nav.setAttribute('aria-label', 'Sections in this tab');
-    nav.innerHTML = items.map(function (it, i) {
+    // Joined segments, the same control as a tab's view switch (Climb | AMRAP & ledger), in a row
+    // that scrolls sideways when there are more sections than fit.
+    nav.innerHTML = '<div class="subnav-row">' + items.map(function (it, i) {
       return '<button type="button" data-subnav="' + i + '">' + esc(it.label) + '</button>';
-    }).join('');
-    main.insertBefore(nav, main.firstChild);
+    }).join('') + '</div>';
+    // A tab with a view switch (Progress, Setup) keeps the switch first, as the AMRAP & ledger view
+    // lays it out, and its sections come under it: the sections belong to the view chosen.
+    var sw = main.firstElementChild && main.firstElementChild.matches('.seg[role="tablist"]') ? main.firstElementChild : null;
+    main.insertBefore(nav, sw ? sw.nextSibling : main.firstChild);
     subnavItems = items;
     syncSubnav();
   }
   // Lights the button of the section at the top of the screen, and keeps it in view in the row.
   function syncSubnav() {
-    var nav = document.querySelector('#app .subnav');
+    var bar = document.querySelector('#app .subnav');
+    var nav = bar && bar.querySelector('.subnav-row');
     if (!nav || !subnavItems.length) { return; }
-    var line = nav.getBoundingClientRect().bottom + 24;
+    var line = bar.getBoundingClientRect().bottom + 24;
     var cur = 0;
     subnavItems.forEach(function (it, i) { if (it.el.getBoundingClientRect().top <= line) { cur = i; } });
     // At the very bottom of the page the last section is the one being read.
@@ -5531,6 +5540,8 @@ input[type=number],input[type=text],select{border-radius:10px;background:var(--b
 .vidlink{border-radius:10px;border-color:transparent;background:var(--surface-2);min-height:40px}
 .seg{border-radius:var(--r-ctl);overflow:hidden;border-color:var(--line)}
 .seg button{border-radius:0;background:transparent}
+.subnav-row{border-radius:var(--r-ctl);border-color:var(--line)}
+.subnav button{border-radius:0;background:transparent}
 .daytab.active{border-color:transparent;background:var(--accent-tint-2);color:var(--accent-strong)}
 .table th{border-bottom-color:var(--line)}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}

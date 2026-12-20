@@ -1986,7 +1986,7 @@
       var note = over > 0
         ? over + ' over the standard × ' + fmt(lift.inc) + ' = +' + fmt(capped * lift.inc) + ' ' + u + (over > E.REP_CAP_OVER_STANDARD ? ' (capped at ' + E.REP_CAP_OVER_STANDARD + ' reps over)' : '')
         : over === 0 ? 'Hit the standard: TM holds.' : (-over) + ' under the standard: TM drops ' + fmt(-capped * lift.inc) + ' ' + u + '.';
-      preview = '<div class="card">' +
+      preview = '<div class="card prev-card">' +
         (withNext.length > 1 ? '<div class="seg" role="group" aria-label="Lift">' + withNext.map(function (n) {
           return '<button type="button" class="' + (n === sel ? 'on' : '') + '" data-action="prog-lift" data-lift="' + esc(n) + '">' + esc(n.replace(' Press', '')) + '</button>';
         }).join('') + '</div>' : '') +
@@ -3299,7 +3299,7 @@
     };
     var first = main.firstElementChild && main.firstElementChild.classList.contains('subnav') ? main.children[1] : main.firstElementChild;
     if (tab === 'block' && first && first.querySelector('select')) { add(first, SUBNAV_TABS.block); }
-    if (tab === 'progress') { add(main.querySelector('.prog-head'), SUBNAV_TABS.progress); }
+    if (tab === 'progress') { add(main.querySelector('.prog-head'), SUBNAV_TABS.progress); add(main.querySelector('.prev-card'), 'What your AMRAP buys'); }
     main.querySelectorAll('h2, h3, .card.slotedit').forEach(function (el) {
       if (el.closest('.subnav') || el.closest('.sum-card')) { return; }
       if (el.classList.contains('slotedit')) { add(el, (el.querySelector('.sum-name') || {}).textContent); return; }
@@ -3314,23 +3314,29 @@
     var main = document.querySelector('#app main');
     if (!main || !Object.prototype.hasOwnProperty.call(SUBNAV_TABS, state.ui.tab)) { return; }
     var items = subnavTargets(main, state.ui.tab);
-    if (items.length < 3) { return; }
+    if (items.length < 2) { return; }
     items.forEach(function (it, i) { it.el.setAttribute('data-sec', String(i)); });
     var nav = document.createElement('nav');
     nav.className = 'subnav';
     nav.setAttribute('aria-label', 'Sections in this tab');
-    nav.innerHTML = items.map(function (it, i) {
+    // Joined segments, the same control as a tab's view switch (Climb | AMRAP & ledger), in a row
+    // that scrolls sideways when there are more sections than fit.
+    nav.innerHTML = '<div class="subnav-row">' + items.map(function (it, i) {
       return '<button type="button" data-subnav="' + i + '">' + esc(it.label) + '</button>';
-    }).join('');
-    main.insertBefore(nav, main.firstChild);
+    }).join('') + '</div>';
+    // A tab with a view switch (Progress, Setup) keeps the switch first, as the AMRAP & ledger view
+    // lays it out, and its sections come under it: the sections belong to the view chosen.
+    var sw = main.firstElementChild && main.firstElementChild.matches('.seg[role="tablist"]') ? main.firstElementChild : null;
+    main.insertBefore(nav, sw ? sw.nextSibling : main.firstChild);
     subnavItems = items;
     syncSubnav();
   }
   // Lights the button of the section at the top of the screen, and keeps it in view in the row.
   function syncSubnav() {
-    var nav = document.querySelector('#app .subnav');
+    var bar = document.querySelector('#app .subnav');
+    var nav = bar && bar.querySelector('.subnav-row');
     if (!nav || !subnavItems.length) { return; }
-    var line = nav.getBoundingClientRect().bottom + 24;
+    var line = bar.getBoundingClientRect().bottom + 24;
     var cur = 0;
     subnavItems.forEach(function (it, i) { if (it.el.getBoundingClientRect().top <= line) { cur = i; } });
     // At the very bottom of the page the last section is the one being read.
