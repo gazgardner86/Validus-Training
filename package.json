@@ -1,0 +1,15 @@
+{
+  "name": "validus-training",
+  "version": "1.0.0",
+  "description": "Validus Training: a single-file, offline 16-week strength training app, with browser-local data",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run test:engine && npm run test:e2e",
+    "test:engine": "node tests/methodology-lock.test.mjs && node tests/engine.test.mjs && node tests/published-build.test.mjs",
+    "test:e2e": "node tests/app.e2e.mjs && node tests/look.e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1"
+  }
+}

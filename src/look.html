@@ -1,0 +1,677 @@
+<!-- ============================================================
+     Validus Training — the look and one-tap logging
+     Built into docs/index.html from src/look.html (see build.mjs, `inject`).
+     It sits on top of the app: the engine, programme and saved data are
+     untouched. It reads the app's DOM (.setcell, .editor, .in-kg, .ed-plates,
+     [data-action="log-set"]), so a change to that markup needs it checked.
+     ============================================================ -->
+<style id="look-style">
+/* ---- theme: dark, rounded, no registration marks ---- */
+:root{
+  --bg:#0f1113;--surface:#181b1f;--surface-2:#20242a;--text:#eceef0;--muted:#9aa1aa;--faint:#6b727b;
+  --line:#2a2f36;--line-soft:#23272c;
+  --accent:#7fa8d1;--accent-strong:#b5d3f2;--accent-deep:#d6ebff;--accent-tint:#14202c;--accent-tint-2:#1e3247;
+  --accent-hover:#93b8de;--accent-press:#6b95bf;--on-accent:#0c1622;--danger:#e0806b;--mark:transparent;
+  --r-card:20px;--r-ctl:12px;
+  color-scheme:dark;
+}
+/* light, chosen in Setup (Theme), or following the phone when it is set to "Match my phone" */
+:root[data-theme="light"]{
+  --bg:#f2f3f5;--surface:#ffffff;--surface-2:#eceef1;--text:#16181b;--muted:#5b616a;--faint:#8a9099;
+  --line:#dde0e5;--line-soft:#e9ebee;
+  --accent:#3f6890;--accent-strong:#2c4c6b;--accent-deep:#1d2d3d;--accent-tint:#eef4fb;--accent-tint-2:#d7e6f5;
+  --accent-hover:#4a76a0;--accent-press:#335878;--on-accent:#ffffff;--danger:#a3412f;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: light){:root[data-theme="auto"]{
+  --bg:#f2f3f5;--surface:#ffffff;--surface-2:#eceef1;--text:#16181b;--muted:#5b616a;--faint:#8a9099;
+  --line:#dde0e5;--line-soft:#e9ebee;
+  --accent:#3f6890;--accent-strong:#2c4c6b;--accent-deep:#1d2d3d;--accent-tint:#eef4fb;--accent-tint-2:#d7e6f5;
+  --accent-hover:#4a76a0;--accent-press:#335878;--on-accent:#ffffff;--danger:#a3412f;
+  color-scheme:light;
+}}
+body{background:var(--bg);color:var(--text)}
+header{padding-top:16px;padding-bottom:6px}
+header h1{font-size:13px;color:var(--muted)}
+footer{font-size:11px;color:var(--faint)}
+.card>.corner{display:none}
+.card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-card);padding:18px;margin:0 0 12px}
+.card.highlight{box-shadow:none;border-color:var(--accent)}
+button{border-radius:var(--r-ctl);border-color:transparent;background:var(--surface-2);font-weight:500}
+button:hover{background:color-mix(in srgb,var(--text) 10%,var(--surface-2))}
+button.primary{font-weight:700}
+button.danger{background:transparent}
+input[type=number],input[type=text],select{border-radius:10px;background:var(--bg);border-color:var(--line)}
+.banner{border-radius:14px}
+.pill{border-radius:999px;border-color:transparent;background:var(--surface-2)}
+.pill.accent{background:var(--accent-tint-2);color:var(--accent-strong);font-weight:600}
+.kindtag{border-radius:6px}
+.kindtag.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.chip{border-radius:8px}
+.vidlink{border-radius:10px;border-color:transparent;background:var(--surface-2);min-height:40px}
+.seg{border-radius:var(--r-ctl);overflow:hidden;border-color:var(--line)}
+.seg button{border-radius:0;background:transparent}
+.daytab.active{border-color:transparent;background:var(--accent-tint-2);color:var(--accent-strong)}
+.table th{border-bottom-color:var(--line)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.toast{border-radius:12px;background:var(--accent-strong);color:var(--on-accent);font-weight:600}
+.bump-note{background:var(--accent-tint-2);color:var(--accent-strong);border-radius:10px}
+.lasttime{color:var(--muted)}
+
+/* session header */
+.card.sess{background:transparent;border:0;padding:6px 4px 4px}
+.sess-title{font-size:34px;margin:4px 0 10px}
+.weekticks{gap:2px}
+.weekticks i{height:4px;border-radius:2px;background:var(--line)}
+.weekticks i.now{height:4px;background:var(--accent-strong)}
+.phase-note{font-size:13px;color:var(--muted);margin-top:10px}
+
+/* bottom nav + action bar */
+.tabs{background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top-color:var(--line-soft)}
+.tab{background:transparent;border-radius:0}
+.tab.active{color:var(--accent-strong)}
+.actionbar{position:static;margin-top:4px;border-radius:18px;border-color:var(--line-soft);background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.actionbar button{border-radius:14px}
+
+/* set cells */
+.setgrid{gap:6px}
+.setcell{border-radius:12px;background:var(--surface-2);border:1px solid transparent;min-height:56px}
+.setcell.amrap{border:1.5px dashed var(--accent)}
+.setcell.done{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.setcell.done.short{background:var(--accent-tint-2);border-color:var(--accent-tint-2);color:var(--accent-strong)}
+.setcell.done.short .c-reps{color:var(--accent-strong)}
+.setcell.open{outline:2px solid var(--accent-strong);outline-offset:1px}
+.set-note{display:none}
+
+/* collapsed exercise rows */
+.card.slot{scroll-margin-top:12px}
+.card.slot.jg-collapsed{padding:12px 16px}
+.card.slot.jg-collapsed>:not(.slot-head){display:none}
+.card.slot.jg-collapsed>.editor:not([hidden]){display:block}
+.card.slot.jg-collapsed .slot-head{cursor:pointer;align-items:center}
+.card.slot.jg-collapsed .slot-name,.card.slot.main.jg-collapsed .slot-name{font-size:19px;margin:4px 0 0}
+.card.slot.jg-collapsed .vidlink{display:none}
+.card.slot.jg-collapsed .kindtag{display:none}
+.card.slot.jg-collapsed.jg-complete{opacity:.6}
+.card.slot:not(.jg-collapsed) .slot-head{cursor:pointer}
+.slot-head>div:first-child{min-width:0}
+.jg-count{margin-left:auto;flex:none;font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.jg-complete .jg-count{color:var(--accent-strong);font-weight:600}
+.card.slot:not(.jg-collapsed) .jg-count{display:none}
+
+/* next-set panel */
+.jg-next{margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft)}
+.jg-next-k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.jg-next-v{font-family:var(--font-h);font-weight:600;font-size:52px;line-height:1;margin:4px 0 2px}
+.jg-next-v small{font-size:20px;color:var(--muted);font-weight:500}
+.jg-next-v .x{color:var(--muted);font-weight:500}
+.jg-next-sub{font-size:13px;color:var(--muted);min-height:18px}
+.jg-next-sub b{color:var(--text);font-weight:600}
+.jg-next-sub:empty{display:none}
+.jg-next-plates{font-size:17px;font-weight:700;color:var(--accent-strong);margin:4px 0 6px}
+.jg-next-plates b{color:var(--text)}
+.jg-next-plates .plate{font-size:17px;padding:1px 9px}
+.jg-next-actions{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px}
+.jg-next-actions button{min-height:56px;font-size:16px;border-radius:16px}
+.jg-next-actions .primary{font-size:17px}
+.jg-alldone{color:var(--accent-strong);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.jg-next-actions.one{grid-template-columns:1fr}
+.jg-reps-k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:12px}
+.jg-reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin-top:6px}
+.jg-reps button{min-height:56px;border-radius:14px;font-family:var(--font-h);font-size:22px;font-weight:600;
+  background:var(--accent);border:0;color:var(--on-accent);font-variant-numeric:tabular-nums}
+.jg-reps button.on{box-shadow:0 0 0 3px var(--text) inset}
+.jg-reps button.jg-more{background:transparent;border:1px solid var(--line);color:var(--text);font-size:18px}
+.jg-next-actions.one .jg-adjust:not(.primary){min-height:44px;font-size:15px}
+
+/* one-tap log: take it back */
+#jg-undo{position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom) + var(--vv-b,0px));z-index:28;
+  max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:14px;
+  background:var(--surface-2,var(--surface));border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:15px}
+#jg-undo[hidden]{display:none}
+#jg-undo .jg-undo-t{flex:1;min-width:0}
+#jg-undo button{min-height:44px;padding:0 18px;border-radius:12px;font-weight:700;color:var(--accent-strong);background:transparent;border:1px solid var(--line)}
+
+/* set editor as a bottom sheet */
+#jg-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:29}
+body.jg-sheet #jg-backdrop{display:block}
+body.jg-sheet{overflow:hidden}
+#app .editor:not([hidden]){position:fixed;left:0;right:0;bottom:var(--vv-b,0px);z-index:30;max-width:720px;margin:0 auto;
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain;
+  background:var(--surface);border:0;border-top:1px solid var(--line);border-radius:26px 26px 0 0;
+  padding:26px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -20px 50px rgba(0,0,0,.45);
+  animation:jg-up .18s ease-out}
+#app .editor::before{content:"";position:absolute;top:9px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:5px;background:var(--line)}
+@keyframes jg-up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#app .editor:not([hidden]){animation:none}}
+.ed-title{font-family:var(--font-h);font-size:22px;text-transform:uppercase}
+.ed-hint{color:var(--accent-strong)}
+.stepper{border-radius:16px;overflow:hidden;border-color:var(--line);background:var(--bg);grid-template-columns:52px minmax(0,1fr) 52px}
+.stepper button{border-radius:0;background:transparent;min-height:60px;font-size:24px}
+.stepper input[type=number]{min-height:60px;font-size:30px;border-color:var(--line);background:transparent}
+.ed-actions button{min-height:56px;border-radius:16px;font-size:16px}
+#app .ed-actions{display:flex;align-items:center;gap:8px}
+#app .ed-actions .primary{flex:1}
+/* Clear is a quiet text button away from the thumb's path, not a twin of Log set */
+/* Clear sits top left, opposite the close button, where neither the number pad nor the iPhone
+   keyboard can cover it (it used to sit beside Log set, under the keyboard once a box was tapped). */
+#app .editor:not([hidden]){padding-top:58px}
+#app .ed-actions [data-action="clear-set"]{position:absolute;top:10px;left:12px;min-height:40px;padding:0 10px;background:transparent;border:0;
+  color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+/* the number pad: the iPhone keyboard never opens in the sheet */
+.jg-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 2px}
+.jg-pad[hidden]{display:none}
+.jg-key{min-height:50px;border-radius:12px;font-family:var(--font-h);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;
+  background:var(--surface-2,var(--bg));border:1px solid var(--line-soft,var(--line));color:var(--text)}
+.jg-key:disabled{opacity:.25}
+.jg-key[data-k="del"]{font-size:20px}
+#app .editor .in-reps,#app .editor .in-kg{cursor:pointer;caret-color:transparent}
+#app .editor input.jg-pad-on{box-shadow:0 0 0 2px var(--accent-strong) inset;border-radius:4px}
+#app .ed-head{padding-right:40px}
+.jg-close{position:absolute;top:10px;right:10px;width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;
+  border-radius:50%;background:transparent;border:1px solid var(--line);color:var(--muted)}
+#app .ed-field .kg-chips{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#app .ed-field .kg-chips button{min-height:40px;padding:0;border-radius:10px;font-size:13px}
+#app .ed-field.wide .kg-chips button{font-size:15px}
+.jg-hide{display:none!important}
+.jg-rir{margin-top:12px}
+.jg-rir>span{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.jg-rir-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.jg-rir-row button{min-height:48px;font-size:16px;font-weight:600;background:transparent;border:1px solid var(--line)}
+.jg-rir-row button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+</style>
+
+<script id="look-script">
+(function () {
+  'use strict';
+  var app = document.getElementById('app');
+  if (!app) { return; }
+
+  var PLATES = { kg: [25, 20, 15, 10, 5, 2.5, 1.25], lb: [45, 35, 25, 10, 5, 2.5] };
+  var BAR = { kg: 20, lb: 45 };
+  var CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 12 10 18 20 6"></polyline></svg>';
+
+  var manual = {};        // slot id -> true (expanded) / false (collapsed), set by tapping a header
+  var dayKey = '';
+  var lastActive = null;
+
+  function n(v) { if (v === '' || v === null || v === undefined) { return null; } var x = Number(v); return isFinite(x) ? x : null; }
+  function f(x) { return String(Math.round(x * 100) / 100); }
+
+  function unitOf(card) {
+    var kg = card.querySelector('.in-kg');
+    var field = kg && kg.closest('.ed-field');
+    var span = field && field.querySelector('span');
+    return span && span.textContent.trim().toLowerCase() === 'lb' ? 'lb' : 'kg';
+  }
+
+  // Plates per side for a barbell load, or null when it can't be made exactly.
+  function plates(total, unit) {
+    var bar = BAR[unit];
+    if (total === null || total <= bar) { return null; }
+    var side = (total - bar) / 2, out = [];
+    PLATES[unit].forEach(function (p) { while (side >= p - 1e-9) { out.push(p); side -= p; } });
+    return side > 0.01 ? null : out;
+  }
+
+  function closeSheet() {
+    var open = app.querySelector('.setcell.open');
+    if (open) { open.click(); }      // the app's own toggle closes the editor
+  }
+
+  function panelHtml(card) {
+    var total = card.querySelectorAll('.setcell').length;
+    var next = card.querySelector('.setcell:not(.done)');
+    if (!next) { return '<div class="jg-next jg-alldone">' + CHECK + 'All ' + total + ' sets logged</div>'; }
+    var i = next.dataset.i;
+    var ed = card.querySelector('.editor[data-i="' + i + '"]');
+    if (!ed) { return ''; }
+    var kg = n(ed.querySelector('.in-kg').value);
+    var tReps = ed.dataset.treps, tTop = ed.dataset.ttop, amrap = ed.dataset.amrap === '1';
+    var reps = (tTop ? tReps + '–' + tTop : tReps) + (amrap ? '+' : '');
+    var target = (ed.querySelector('.ed-target') || {}).textContent || '';
+    var pct = (target.match(/[\d.]+% TM/) || [''])[0];
+    var unit = unitOf(card);
+
+    var sub = '';
+    // Prefer the app's own plate calculator (uses the bar and plates set in Setup).
+    var own = ed.querySelector('.ed-plates');
+    if (own) {
+      // The app's own markup: each plate is a coloured chip, and its text is plain numbers.
+      if (own.textContent) { sub = own.innerHTML; }
+    } else if (card.classList.contains('main')) {
+      var pl = plates(kg, unit);
+      if (pl) { sub = 'Each side: <b>' + pl.map(f).join(' + ') + '</b> · bar ' + BAR[unit] + ' ' + unit; }
+    }
+    // The plate line is kept apart from the hint under it: the AMRAP message used to replace
+    // it, so the last set of a main lift never showed the plates.
+    var plateLine = sub;
+    // Reps already typed for this set (a draft) are what Done logs; otherwise the plan's.
+    var typed = n(ed.querySelector('.in-reps').value);
+    var logReps = typed !== null ? typed : tReps;
+    var quick = !amrap && kg !== null;
+    var lo = n(tReps), hi = n(tTop);
+    // A rep range is logged by tapping the reps done. A single Done used to log the bottom of the
+    // range, which can never earn the weight increase (that needs the top on every set).
+    var range = quick && lo !== null && hi !== null && hi > lo;
+    sub = '';
+    // Realization's AMRAP has no RIR box (it is all out), so it asks for the reps only.
+    if (amrap) { sub = ed.querySelector('input.in-rir[type="number"]') ? 'Enter the reps you got, and how many you had left (RIR).' : 'Enter the reps you got. This set is all out.'; }
+    else if (kg === null) { sub = 'No weight yet. Enter the weight you are using.'; }
+    else if (typed !== null) { sub = 'Your ' + typed + ' reps are typed but not logged yet.'; }
+
+    var actions;
+    if (range) {
+      var top = Math.min(hi, lo + 11), chips = '';
+      var chip = function (r, more) {
+        return '<button type="button" class="jg-rep' + (more ? ' jg-more' : '') + (!more && typed === r ? ' on' : '') + '" data-r="' + r + '"' +
+          (more ? ' aria-label="More than ' + top + ' reps"' : ' aria-label="Log ' + r + ' reps"') + '>' + r + (more ? '+' : '') + '</button>';
+      };
+      if (typed !== null && typed < lo) { chips += chip(typed); }
+      for (var r = lo; r <= top; r++) { chips += chip(r); }
+      if (typed !== null && typed > top) { chips += chip(typed); }
+      chips += chip(top + 1, true);
+      actions = '<div class="jg-reps-k">Reps done · one tap logs the set at ' + f(kg) + ' ' + unit + '</div>' +
+        '<div class="jg-reps">' + chips + '</div>' +
+        '<div class="jg-next-actions one"><button type="button" class="jg-adjust">Edit set</button></div>';
+    } else if (quick) {
+      actions = '<div class="jg-next-actions">' +
+        '<button type="button" class="jg-adjust">Edit set</button>' +
+        '<button type="button" class="primary jg-done">' + CHECK + ' Done — ' + f(kg) + ' × ' + logReps + '</button></div>';
+    } else {
+      // Nothing to log in one tap: one button, saying what is needed.
+      actions = '<div class="jg-next-actions one"><button type="button" class="primary jg-adjust">' + (amrap ? 'Enter reps' : 'Enter weight') + '</button></div>';
+    }
+    return '<div class="jg-next" data-i="' + i + '">' +
+      '<div class="jg-next-k">Next · set ' + (Number(i) + 1) + ' of ' + total + (pct ? ' · ' + pct : '') + '</div>' +
+      '<div class="jg-next-v">' + (kg === null ? '–' : f(kg)) + '<small> ' + unit + '</small> <span class="x">×</span> ' + reps + '</div>' +
+      // With no weight the plate line only repeats "set a weight", which the hint already says.
+      (plateLine && kg !== null ? '<div class="jg-next-plates">' + plateLine + '</div>' : '') +
+      '<div class="jg-next-sub">' + sub + '</div>' + actions + '</div>';
+  }
+
+  function enhanceEditor(card, ed) {
+    var title = ed.querySelector('.ed-title');
+    if (title && !title.dataset.jg) {
+      title.dataset.jg = '1';
+      title.textContent = card.dataset.movement + ' · ' + title.textContent;
+    }
+    // RIR as one-tap chips instead of a stepper (only where the app asks for RIR).
+    var rirIn = ed.querySelector('input.in-rir[type="number"]');
+    if (rirIn && !ed.querySelector('.jg-rir')) {
+      rirIn.closest('.ed-field').classList.add('jg-hide');
+      var kgField = ed.querySelector('.in-kg').closest('.ed-field');
+      if (kgField) { kgField.classList.remove('wide'); }
+      var tr = ed.dataset.trirTxt || ed.dataset.trir;
+      ed.querySelector('.ed-fields').insertAdjacentHTML('afterend',
+        '<div class="jg-rir"><span>Reps in reserve' + (tr !== '' ? ' · target ' + tr : '') + '</span><div class="jg-rir-row">' +
+        [0, 1, 2, 3, 4].map(function (v) { return '<button type="button" class="jg-rir-b" data-v="' + v + '">' + (v === 4 ? '4+' : v) + '</button>'; }).join('') +
+        '</div></div>');
+    }
+    if (rirIn) {
+      ed.querySelectorAll('.jg-rir-b').forEach(function (b) {
+        b.setAttribute('aria-pressed', rirIn.value !== '' && Number(rirIn.value) === Number(b.dataset.v) ? 'true' : 'false');
+      });
+    }
+    // The reps and weight are typed on the sheet's own number pad, never the iPhone keyboard:
+    // the keyboard covered Clear set and Log set, and closing it is what left Safari's tab bar
+    // floating mid-page. The boxes stay real inputs (the app reads them); they are just read-only.
+    ed.querySelectorAll('.in-reps, .in-kg').forEach(function (inp) {
+      if (!inp.readOnly) { inp.readOnly = true; inp.setAttribute('inputmode', 'none'); inp.tabIndex = -1; }
+    });
+    if (!ed.querySelector('.jg-pad')) {
+      var acts = ed.querySelector('.ed-actions');
+      if (acts) {
+        acts.insertAdjacentHTML('beforebegin', '<div class="jg-pad" hidden>' +
+          ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map(function (k) {
+            return '<button type="button" class="jg-key" data-k="' + k + '"' + (k === 'del' ? ' aria-label="Delete"' : '') + '>' + (k === 'del' ? '⌫' : k) + '</button>';
+          }).join('') + '</div>');
+      }
+    }
+    // A plain way out: the handle suggests a swipe (which works), and the ✕ says it outright.
+    if (!ed.querySelector('.jg-close')) {
+      ed.insertAdjacentHTML('afterbegin', '<button type="button" class="jg-close" aria-label="Close">' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg></button>');
+    }
+    syncEditor(ed);
+  }
+
+  // The parts of the sheet that follow what is typed: Clear only when there is something to clear,
+  // and the log button names what it will record (an empty reps box records the plan's bottom).
+  function syncEditor(ed) {
+    var repsIn = ed.querySelector('.in-reps');
+    var log = ed.querySelector('[data-action="log-set"]');
+    var clr = ed.querySelector('[data-action="clear-set"]');
+    if (!repsIn || !log) { return; }
+    var typed = n(repsIn.value);
+    var logged = ed.dataset.logged === '1' && typed !== null;
+    if (clr) {
+      clr.textContent = 'Clear set';
+      clr.classList.toggle('jg-hide', !logged && typed === null);
+    }
+    var label;
+    if (logged) { label = 'Save · ' + typed + ' reps'; }
+    else if (ed.dataset.amrap === '1' && typed === null) { label = 'Enter your reps'; }
+    else { label = 'Log ' + (typed !== null ? typed : ed.dataset.treps) + ' reps'; }
+    if (log.textContent !== label) { log.textContent = label; }
+  }
+
+  // ---- the number pad ----
+  // Tapping the reps or weight box opens the pad for that box (tapping it again closes the pad).
+  // The first key replaces what is there, as selecting a box and typing does; later keys add to it.
+  function openPad(ed, box) {
+    var pad = ed.querySelector('.jg-pad');
+    if (!pad) { return; }
+    var which = box.classList.contains('in-kg') ? 'kg' : 'reps';
+    var wasOn = !pad.hidden && pad.dataset.for === which;
+    ed.querySelectorAll('.jg-pad-on').forEach(function (x) { x.classList.remove('jg-pad-on'); });
+    if (wasOn) { pad.hidden = true; return; }
+    pad.hidden = false;
+    pad.dataset.for = which;
+    pad.dataset.fresh = '1';
+    pad.dataset.buf = box.value;
+    box.classList.add('jg-pad-on');
+    pad.querySelector('[data-k="."]').disabled = which !== 'kg';
+  }
+  function closePads() {
+    app.querySelectorAll('.jg-pad').forEach(function (p) { p.hidden = true; });
+    app.querySelectorAll('.jg-pad-on').forEach(function (x) { x.classList.remove('jg-pad-on'); });
+  }
+  function padKey(btn) {
+    var pad = btn.closest('.jg-pad'), ed = btn.closest('.editor');
+    var inp = ed.querySelector(pad.dataset.for === 'kg' ? '.in-kg' : '.in-reps');
+    if (!inp) { return; }
+    var k = btn.dataset.k;
+    var fresh = pad.dataset.fresh === '1';
+    // What is typed so far, kept apart from the box: a number box cannot hold "82." on its way to 82.5.
+    var v = fresh ? '' : (pad.dataset.buf || '');
+    if (k === 'del') { v = (fresh ? inp.value : v).slice(0, -1); }
+    else if (k === '.') { if (v.indexOf('.') !== -1) { return; } v = (v === '' ? '0' : v) + '.'; }
+    else { v = (v === '0' ? '' : v) + k; }
+    if (v.replace('.', '').length > 5) { return; }
+    pad.dataset.fresh = '0';
+    pad.dataset.buf = v;
+    inp.value = v.charAt(v.length - 1) === '.' ? v.slice(0, -1) : v;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  var lastOpenEd = null;
+  function enhance() {
+    var kicker = app.querySelector('.sess-kicker');
+    var key = kicker ? kicker.textContent : '';
+    if (key !== dayKey) { manual = {}; dayKey = key; lastActive = null; }
+
+    var cards = Array.prototype.slice.call(app.querySelectorAll('.card.slot'));
+    var active = null;
+    cards.forEach(function (c) {
+      if (!active && !c.dataset.skipped && c.querySelector('.setcell:not(.done)')) { active = c; }
+    });
+    // The card being edited stays open while its editor is up. Stepping the reps on a last set
+    // logs it (reps entered = logged), which made the card look finished: it folded and the next
+    // exercise opened under the editor, so the set had to be reopened to change it.
+    var openEd = app.querySelector('.editor:not([hidden])');
+    var editing = openEd ? openEd.closest('.card.slot') : null;
+    // A set opened afresh starts with the pad shut.
+    if (openEd !== lastOpenEd) { closePads(); lastOpenEd = openEd; }
+
+    var allSets = 0, doneSets = 0;
+    cards.forEach(function (c) {
+      var id = c.dataset.slot;
+      var total = c.querySelectorAll('.setcell').length;
+      var done = c.querySelectorAll('.setcell.done').length;
+      if (!c.dataset.skipped) { allSets += total; doneSets += done; }
+      var complete = !c.dataset.skipped && total > 0 && done === total;
+      var open = Object.prototype.hasOwnProperty.call(manual, id) ? manual[id] : c === (editing || active);
+      c.classList.toggle('jg-collapsed', !open);
+      c.classList.toggle('jg-complete', complete);
+
+      var head = c.querySelector('.slot-head');
+      var count = head && head.querySelector('.jg-count');
+      if (head && !count) {
+        count = document.createElement('span');
+        count.className = 'jg-count';
+        head.insertBefore(count, head.querySelector('.vidlink'));
+      }
+      if (count) {
+        count.innerHTML = c.dataset.skipped ? 'Skipped' : complete ? CHECK + done + '/' + total : done + '/' + total;
+      }
+
+      if (!c.dataset.skipped && total) {
+        var html = panelHtml(c);
+        var old = c.querySelector('.jg-next');
+        if (old) { old.outerHTML = html; } else {
+          var grid = c.querySelector('.setgrid');
+          if (grid) { grid.insertAdjacentHTML('beforebegin', html); }
+        }
+      }
+      c.querySelectorAll('.editor').forEach(function (ed) { enhanceEditor(c, ed); });
+    });
+
+    // Sets counter in the session header.
+    var tags = app.querySelector('.card.sess .tags');
+    if (tags && allSets) {
+      var pill = tags.querySelector('.jg-sets');
+      if (!pill) { pill = document.createElement('span'); pill.className = 'pill jg-sets'; tags.appendChild(pill); }
+      pill.textContent = doneSets + ' / ' + allSets + ' sets';
+    }
+
+    // Wide tables scroll inside their card instead of off the screen.
+    app.querySelectorAll('table.table').forEach(function (t) {
+      if (!t.parentNode.classList.contains('scroll')) {
+        var w = document.createElement('div'); w.className = 'scroll';
+        t.parentNode.insertBefore(w, t); w.appendChild(t);
+      }
+    });
+
+    document.body.classList.toggle('jg-sheet', !!app.querySelector('.editor:not([hidden])'));
+
+    // Move on to the next exercise once the editor is closed, not while it is open: lastActive is
+    // left alone during an edit, so finishing the last set scrolls on at the close, and fixing an
+    // earlier exercise does not scroll anywhere.
+    if (!document.body.classList.contains('jg-sheet')) {
+      var activeId = active ? active.dataset.slot : null;
+      if (activeId && lastActive && activeId !== lastActive) {
+        active.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      lastActive = activeId;
+    }
+  }
+
+  function later() { setTimeout(enhance, 0); }
+
+  function setReps(ed, r) {
+    var repsIn = ed.querySelector('.in-reps');
+    repsIn.value = String(r);
+    repsIn.dispatchEvent(new Event('input', { bubbles: true }));
+    repsIn.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  // One tap: log the next set, at the reps given (a rep chip) or as shown (Done).
+  function quickLog(card, i, reps) {
+    var cell = card.querySelector('.setcell[data-i="' + i + '"]');
+    var ed = card.querySelector('.editor[data-i="' + i + '"]');
+    if (!cell || !ed) { return; }
+    if (ed.hidden) { cell.click(); }
+    if (reps !== undefined) { setReps(ed, reps); }
+    var log = ed.querySelector('[data-action="log-set"]');
+    if (log) { log.click(); }
+    closeSheet();
+    enhance();
+    if (ed.dataset.logged === '1') {
+      showUndo(card.dataset.slot, i, card.dataset.movement, ed.querySelector('.in-kg').value, ed.querySelector('.in-reps').value);
+    }
+    if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { /* ignore */ } }
+  }
+
+  // A one-tap log can be taken back for a few seconds without opening the set.
+  var undoTimer = null;
+  function hideUndo() {
+    var el = document.getElementById('jg-undo');
+    if (el) { el.hidden = true; }
+    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+  }
+  function showUndo(slot, i, movement, kg, reps) {
+    var el = document.getElementById('jg-undo');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'jg-undo'; el.setAttribute('role', 'status');
+      el.innerHTML = '<span class="jg-undo-t"></span><button type="button" class="jg-undo-b">Undo</button>';
+      document.body.appendChild(el);
+    }
+    el.dataset.slot = slot; el.dataset.i = i; el.dataset.movement = movement;
+    el.querySelector('.jg-undo-t').textContent = 'Logged set ' + (Number(i) + 1) + ' · ' + (kg !== '' ? f(Number(kg)) + ' × ' : '') + reps;
+    el.hidden = false;
+    if (undoTimer) { clearTimeout(undoTimer); }
+    undoTimer = setTimeout(hideUndo, 6000);
+  }
+  function undoLast() {
+    var el = document.getElementById('jg-undo');
+    if (!el) { return; }
+    var card = app.querySelector('.card.slot[data-slot="' + el.dataset.slot + '"]');
+    var i = el.dataset.i;
+    hideUndo();
+    if (!card) { return; }
+    var cell = card.querySelector('.setcell[data-i="' + i + '"]');
+    var ed = card.querySelector('.editor[data-i="' + i + '"]');
+    if (!cell || !ed || ed.dataset.logged !== '1') { return; }
+    if (ed.hidden) { cell.click(); }
+    var clr = ed.querySelector('[data-action="clear-set"]');
+    if (clr) { clr.click(); }
+    closeSheet();
+    // The rest that set started is not needed any more.
+    var rest = document.getElementById('rest-bar');
+    var label = rest && !rest.hidden ? rest.querySelector('.rest-label') : null;
+    if (label && label.textContent.indexOf(el.dataset.movement) !== -1) {
+      var skip = rest.querySelector('[data-rest="skip"]');
+      if (skip) { skip.click(); }
+    }
+    enhance();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    var card = t.closest && t.closest('#app .card.slot');
+
+    if (t.closest('.jg-undo-b')) { undoLast(); return; }
+    var box = t.closest && t.closest('#app .editor .in-reps, #app .editor .in-kg');
+    if (box) { box.blur(); openPad(box.closest('.editor'), box); return; }
+    var key = t.closest('.jg-key');
+    if (key) { padKey(key); return; }
+    if (t.closest('.jg-done')) {
+      hideUndo();
+      quickLog(card, t.closest('.jg-next').dataset.i);
+      return;
+    }
+    var rep = t.closest('.jg-rep');
+    if (rep) {
+      hideUndo();
+      var ri = t.closest('.jg-next').dataset.i;
+      if (rep.classList.contains('jg-more')) {
+        // More than the range: open the set with that number typed in, to step up from.
+        var mcell = card.querySelector('.setcell[data-i="' + ri + '"]');
+        var med = card.querySelector('.editor[data-i="' + ri + '"]');
+        if (mcell && med) { if (med.hidden) { mcell.click(); } setReps(med, rep.dataset.r); }
+        later();
+        return;
+      }
+      quickLog(card, ri, Number(rep.dataset.r));
+      return;
+    }
+    if (t.closest('.jg-close')) { closeSheet(); later(); return; }
+    if (t.closest('.jg-adjust')) {
+      hideUndo();
+      var cell = card.querySelector('.setcell[data-i="' + t.closest('.jg-next').dataset.i + '"]');
+      if (cell) { cell.click(); }
+      later();
+      return;
+    }
+    var chip = t.closest('.jg-rir-b');
+    if (chip) {
+      var rir = chip.closest('.editor').querySelector('input.in-rir');
+      rir.value = rir.value !== '' && Number(rir.value) === Number(chip.dataset.v) ? '' : chip.dataset.v;
+      rir.dispatchEvent(new Event('change', { bubbles: true }));
+      later();
+      return;
+    }
+    if (t.id === 'jg-backdrop') { closeSheet(); later(); return; }
+
+    var head = t.closest('.slot-head');
+    if (head && card && !t.closest('a, button')) {
+      var id = card.dataset.slot;
+      manual[id] = card.classList.contains('jg-collapsed');
+      enhance();
+      return;
+    }
+    var act = t.closest('[data-action]');
+    // A stepper or a quick weight changes the box, so the next key starts afresh.
+    if (act && (act.dataset.action === 'step' || act.dataset.action === 'kg-add')) {
+      var sp = act.closest('.editor') && act.closest('.editor').querySelector('.jg-pad');
+      if (sp) { sp.dataset.fresh = '1'; }
+    }
+    if (act && act.dataset.action === 'log-set') {
+      // The app opens the next set straight away; close the sheet instead.
+      setTimeout(function () { closeSheet(); enhance(); }, 0);
+      return;
+    }
+    if (act) { later(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    // An open sheet, not the body's class: that is set a tick after the sheet opens.
+    if (e.key === 'Escape' && app.querySelector('.editor:not([hidden])')) { closeSheet(); later(); }
+  });
+
+  // Typing in the sheet updates its log button and Clear straight away.
+  document.addEventListener('input', function (e) {
+    var ed = e.target.closest && e.target.closest('#app .editor');
+    if (ed) { syncEditor(ed); }
+  });
+
+  // Swipe the sheet down to close it, from anywhere but its boxes and buttons.
+  var drag = null;
+  function endDrag() {
+    if (!drag) { return; }
+    var d = drag; drag = null;
+    d.ed.style.transform = ''; d.ed.style.animation = '';
+    if (d.dy > 80) { closeSheet(); later(); }
+  }
+  document.addEventListener('touchstart', function (e) {
+    var ed = e.target.closest && e.target.closest('#app .editor:not([hidden])');
+    if (!ed || e.touches.length !== 1 || e.target.closest('input, button')) { return; }
+    drag = { ed: ed, y: e.touches[0].clientY, dy: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!drag) { return; }
+    drag.dy = Math.max(0, e.touches[0].clientY - drag.y);
+    drag.ed.style.animation = 'none';
+    drag.ed.style.transform = 'translateY(' + drag.dy + 'px)';
+  }, { passive: true });
+  document.addEventListener('touchend', endDrag);
+  document.addEventListener('touchcancel', function () { if (drag) { drag.dy = 0; } endDrag(); });
+
+  // Re-apply after every full render of the app.
+  new MutationObserver(later).observe(app, { childList: true });
+
+  var bd = document.createElement('div');
+  bd.id = 'jg-backdrop';
+  document.body.appendChild(bd);
+
+  // Footer: keep the v2 link, drop the paragraph of rules.
+  var foot = document.querySelector('footer');
+  if (foot && foot.firstChild && foot.firstChild.nodeType === 3) { foot.removeChild(foot.firstChild); }
+
+  // The browser bar follows the theme chosen in Setup (dark, light, or the phone's).
+  function syncMeta() {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) { return; }
+    var t = document.documentElement.getAttribute('data-theme');
+    var light = t === 'light' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    meta.setAttribute('content', light ? '#f2f3f5' : '#0f1113');
+  }
+  syncMeta();
+  new MutationObserver(syncMeta).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  enhance();
+})();
+</script>
