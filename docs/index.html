@@ -6175,9 +6175,13 @@ h2,h3,.sess-title,.slot-name,.prog-head,.ed-title{text-transform:none;font-weigh
   var foot = document.querySelector('footer');
   if (foot && foot.firstChild && foot.firstChild.nodeType === 3) { foot.removeChild(foot.firstChild); }
 
-  // The header shows the name as the wordmark; "Training" stays for screen readers.
+  // The header shows the name as the wordmark; "Training" stays for screen readers. The app writes
+  // the plain title back into the h1 on every render, so the wordmark is put back each time it does.
   var h1 = document.querySelector('header h1');
-  if (h1 && h1.textContent === 'Validus Training') { h1.innerHTML = 'Validus<span class="look-sr"> Training</span>'; }
+  function wordmark() {
+    if (h1.textContent === 'Validus Training' && !h1.querySelector('.look-sr')) { h1.innerHTML = 'Validus<span class="look-sr"> Training</span>'; }
+  }
+  if (h1) { wordmark(); new MutationObserver(wordmark).observe(h1, { childList: true }); }
 
   // The browser bar follows the theme chosen in Setup (dark, light, or the phone's).
   function syncMeta() {
