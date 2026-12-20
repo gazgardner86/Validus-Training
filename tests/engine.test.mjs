@@ -273,4 +273,64 @@ Object.entries(P.schemes).forEach(([n, [lo, hi, rir]]) => {
   ok(lo >= 6 || STRENGTH.includes(n), `${n}: ${lo}-${hi} starts at 6 or more, or is strength work`);
   ok(hi - lo >= 3 || lo <= 8, `${n}: ${lo}-${hi} is wide enough for its weight jump`);
 });
+
+/* ---------------- training days and session length ---------------- */
+
+const progOf = plan => Object.assign({}, P, { days: plan.days, cuts: plan.cuts, weekOverrides: {} });
+const mins = (pr, w) => pr.days.map((d, i) => E.dayMinutes(pr, E.prescribeDay(pr, w, i, ctx)));
+const MAINS = ['Squat', 'Bench press', 'Deadlift', 'Overhead press'];
+eq(P.session.options, { 2: [75, 90], 3: [60, 75, 90, 0], 4: [45, 60, 75, 90] }, 'the lengths offered: 2 days need 75, 3 days start at 60, 4 days fit every length; 0 is no limit');
+eq(P.session.recommended, { days: 3, minutes: 75 }, 'three days of 75 minutes is the default');
+Object.keys(P.session.options).forEach(days => P.session.options[days].forEach(m => {
+  const plan = E.buildPlan(P, Number(days), m), pr = progOf(plan), tag = `${days} days, ${m || 'no limit'}`;
+  eq(plan.days.length, Number(days), `${tag}: ${days} days`);
+  for (let w = 1; w <= 16; w++) {
+    const mainsThisWeek = [];
+    pr.days.forEach((d, i) => E.slotsFor(pr, w, i).filter(s => s.load.kind === 'wave').forEach(s => mainsThisWeek.push(s.movement)));
+    eq(mainsThisWeek.slice().sort(), MAINS.slice().sort(), `${tag}, week ${w}: every main lift once, never cut`);
+  }
+  pr.days.forEach(d => {
+    eq(new Set(d.slots.map(s => s.id)).size, d.slots.length, `${tag}, ${d.name}: slot ids unique`);
+    const nMain = d.slots.filter(s => s.load.kind === 'wave').length;
+    ok(Number(days) === 2 ? nMain === 2 : Number(days) === 4 ? nMain === 1 : true, `${tag}, ${d.name}: ${nMain} main lift(s)`);
+    d.slots.forEach(s => ok(P.days.some(t => t.slots.some(x => x.movement === s.movement)), `${tag}: ${s.movement} comes from the block's own exercises`));
+  });
+  if (m > 0) {
+    [1, 2, 3, 4, 5, 6, 7, 8].forEach(w => mins(pr, w).forEach((x, i) => ok(x <= m, `${tag}, week ${w} ${pr.days[i].name}: ${x} min fits`)));
+    const tight = (P.session.tight[days] || []).includes(m);
+    [9, 13, 16].forEach(w => mins(pr, w).forEach((x, i) => ok(x <= m || tight, `${tag}, week ${w} ${pr.days[i].name}: ${x} min fits${tight ? ' (or is marked tight)' : ''}`)));
+  }
+}));
+// The numbers in the review document.
+eq(mins(progOf(E.buildPlan(P, 3, 75)), 1), [74, 75, 75], '3 days, 75 min: 74, 75 and 75 minutes in week 1');
+eq(mins(progOf(E.buildPlan(P, 3, 75)), 13), [74, 74, 72], 'and 74, 74 and 72 in week 13');
+eq(mins(progOf(E.buildPlan(P, 2, 75)), 1), [71, 71], '2 days, 75 min: 71 and 71');
+eq(mins(progOf(E.buildPlan(P, 4, 75)), 13), [75, 74, 74, 74], '4 days, 75 min: inside 75 in week 13');
+{
+  const pr = progOf(E.buildPlan(P, 3, 75));
+  const d2 = E.prescribeDay(pr, 1, 1, ctx).map(p => p.movement + (p.slot.ss ? '+' : ''));
+  eq(d2, ['Bench press', 'Chest-supported row', 'Pec fly machine+', 'Rear delt machine', 'DB lateral raise', 'Overhead cable extension'], '3 days, 75 min, Day 2: the pec fly and rear delt machine are a superset; the hammer curl is left out');
+  eq(E.prescribeDay(pr, 13, 0, ctx).map(p => p.movement + ' ' + p.sets.length), ['Squat 7', 'Overhead press 7', 'Romanian deadlift 2'], 'week 13 Day 1: seven sets of each main lift, so only the RDL stays, at two sets');
+  eq(E.slotsFor(pr, 1, 1, { all: true }).filter(s => s.off).map(s => s.movement), ['DB hammer curl'], 'a left-out exercise is still in the day, marked off, so a longer session can bring it back');
+  // A change of length from week 5, Day 2: the weeks before keep theirs.
+  const later = E.planCuts(pr, 90, 5, 1, pr.cuts);
+  eq(later[1], pr.cuts[1], 'weeks before the change keep their cuts');
+  eq(later[5]['Day 1'], pr.cuts[5]['Day 1'], 'and so does the session before it in the same week');
+  ok(!later[5]['Day 2'] || !Object.keys(later[5]['Day 2'].off).length, 'from the change on, 90 minutes brings the hammer curl back');
+  // A session cut: logged work stays.
+  const items = E.prescribeDay(pr, 1, 2, ctx).filter(p => p.slot.load.kind !== 'wave').map(p => ({ id: p.id, movement: p.movement, sets: p.sets.length, keep: p.movement === 'Cable crunch' ? 1 : 0 }));
+  const f = E.fitDay(pr, [5], items, 30);
+  ok(!f.off[items.find(x => x.movement === 'Cable crunch').id], 'a short session never leaves out an exercise with sets logged');
+  ok(!f.fits && f.min > 30, 'and says when the main lift alone takes longer than the time');
+  const short = Object.assign({}, pr, { short: { '1|2': { off: f.off, sets: f.sets, ss: f.ss } } });
+  ok(E.slotsFor(short, 1, 2).length < E.slotsFor(pr, 1, 2).length && E.slotsFor(short, 1, 2).some(s => s.load.kind === 'wave'), 'a session cut applies to that session, main lift kept');
+  eq(E.slotsFor(short, 2, 2), E.slotsFor(pr, 2, 2), 'and to no other');
+}
+{
+  const full = E.buildPlan(P, 3, 0);
+  eq(full.days, P.days, 'no limit: the block exactly as written');
+  eq(full.cuts, {}, 'with nothing cut');
+}
+ok(E.roleOf(P, 'Barbell hip thrust').p === 2 && E.roleOf(P, 'Barbell hip thrust').compound && !E.roleOf(P, 'Hip thrust machine').compound, 'an exercise swapped in with no role is priority 2, and a barbell one is never put in a superset');
+
 console.log(`engine.test.mjs: ${checks} checks passed`);

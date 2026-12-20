@@ -354,6 +354,84 @@
     }
   ];
 
+  // ---------------------------------------------------------------- days and session length
+  // The athlete chooses how many days a week (2, 3 or 4) and how long a session can be. The main
+  // lifts are the method and are never cut: each is trained once a week with its own wave and
+  // AMRAP. Two days put two main lifts on each day; three days is the block above; four days give
+  // each main lift a day of its own. The accessories are then fitted to the time (engine.js,
+  // buildPlan), in a fixed order: pair isolation work into supersets, cut priority 3, trim
+  // priority 2 to two sets, cut priority 2, trim priority 1 to two sets, cut priority 1.
+
+  // Each accessory's job. p 1 supports the main lifts, 2 is general muscle, 3 is finishing work.
+  // kind decides which pairs sit well in a superset; compound work is never put in one.
+  // An exercise swapped in that is not here takes p 2 and a kind from its group (engine roleOf).
+  var ROLES = {
+    'Romanian deadlift': { p: 1, kind: 'ham', compound: true },
+    'Chest-supported row': { p: 1, kind: 'pull', compound: true },
+    'Incline bench': { p: 1, kind: 'push', compound: true },
+    'Weighted chin-up': { p: 1, kind: 'pull', compound: true },
+    'Seated cable row': { p: 2, kind: 'pull' },
+    'Neutral-grip pulldown': { p: 2, kind: 'pull' },
+    'Pec fly machine': { p: 2, kind: 'push' },
+    'Leg extension': { p: 2, kind: 'quad' },
+    'Seated leg curl': { p: 2, kind: 'ham' },
+    'Overhead cable extension': { p: 2, kind: 'tri' },
+    'Cable crunch': { p: 2, kind: 'core' },
+    'Cable lateral raise': { p: 3, kind: 'delt' },
+    'DB lateral raise': { p: 3, kind: 'delt' },
+    'Rear delt machine': { p: 3, kind: 'reardelt' },
+    'EZ-bar curl': { p: 3, kind: 'bi' },
+    'DB hammer curl': { p: 3, kind: 'bi' }
+  };
+  // A muscle group's kind, for an exercise with no role above.
+  var GROUP_KIND = { Horizontal_Push: 'push', Vertical_Push: 'delt', Horizontal_Pull: 'pull', Vertical_Pull: 'pull',
+    Quad: 'quad', Hinge_Hamstring: 'ham', Glute: 'ham', Calf: 'calf', Core: 'core', Arms: 'bi', Conditioning: 'cond', Power: 'power' };
+  // Kinds that make a good superset: different muscles, little shared fatigue.
+  var PAIRS = [['pull', 'push'], ['quad', 'ham'], ['bi', 'tri'], ['delt', 'core'], ['delt', 'bi'], ['reardelt', 'tri'],
+    ['delt', 'ham'], ['reardelt', 'push'], ['core', 'pull'], ['core', 'quad'], ['delt', 'pull'], ['bi', 'push'], ['tri', 'pull'], ['calf', 'pull'], ['calf', 'push']];
+
+  // Two and four days. Every main lift once a week; the accessories of the block above shared out
+  // so each day works different muscles. The three-day plan is DAYS itself. On these layouts the
+  // slot ids are the exercise's own (below), so a swap or a reorder can follow it from one block
+  // to the next; the three-day plan keeps DAYS's ids.
+  var LAYOUT_IDS = {
+    'Romanian deadlift': 'rdl', 'Chest-supported row': 'row', 'Incline bench': 'incline', 'Weighted chin-up': 'chin',
+    'Seated cable row': 'crow', 'Neutral-grip pulldown': 'pulldown', 'Pec fly machine': 'fly', 'Leg extension': 'legext',
+    'Seated leg curl': 'legcurl', 'Overhead cable extension': 'ohext', 'Cable crunch': 'crunch', 'Cable lateral raise': 'clat',
+    'DB lateral raise': 'dblat', 'Rear delt machine': 'rdelt', 'EZ-bar curl': 'ezcurl', 'DB hammer curl': 'hammer'
+  };
+  var LAYOUTS = {
+    2: [
+      { name: 'Day 1', mains: ['Squat', 'Bench press'],
+        acc: ['Chest-supported row', 'Seated leg curl', 'Pec fly machine', 'Overhead cable extension', 'Cable lateral raise', 'DB hammer curl'] },
+      { name: 'Day 2', mains: ['Deadlift', 'Overhead press'],
+        acc: ['Weighted chin-up', 'Incline bench', 'Leg extension', 'Cable crunch', 'Rear delt machine', 'EZ-bar curl'] }
+    ],
+    4: [
+      { name: 'Day 1', mains: ['Squat'], acc: ['Romanian deadlift', 'Leg extension', 'Seated leg curl', 'Cable lateral raise'] },
+      { name: 'Day 2', mains: ['Bench press'], acc: ['Chest-supported row', 'Pec fly machine', 'Rear delt machine', 'Overhead cable extension'] },
+      { name: 'Day 3', mains: ['Deadlift'], acc: ['Weighted chin-up', 'Seated cable row', 'EZ-bar curl', 'Cable crunch'] },
+      { name: 'Day 4', mains: ['Overhead press'], acc: ['Incline bench', 'Neutral-grip pulldown', 'DB lateral raise', 'DB hammer curl'] }
+    ]
+  };
+
+  // The session lengths offered for each number of days, in minutes; 0 is no limit, the plan in
+  // full. Two days need at least 75 (two main lifts a day); three days at 45 cannot fit Day 1, and
+  // 60 runs a few minutes over in weeks 13-16 (shown as tight); four days fit every length.
+  var SESSION = {
+    options: { 2: [75, 90], 3: [60, 75, 90, 0], 4: [45, 60, 75, 90] },
+    tight: { 3: [60] },
+    recommended: { days: 3, minutes: 75 }
+  };
+
+  // The time model, in minutes, set so the full three-day Day 1 in week 1 comes to about 90
+  // minutes, which is what it takes in the gym. A main lift: setting up, two warm-ups, a minute a
+  // set and three minutes' rest between sets (training with a partner, one lifts while the other
+  // rests). An accessory: setting up, a minute and a quarter a set, two minutes' rest. A superset
+  // takes both exercises' sets with one rest between rounds.
+  var TIME = { general: 5, mainSetup: 2, warmup: 2, warmups: 2, mainSet: 1, mainRest: 3,
+    accSetup: 2, accSet: 1.25, accRest: 2, ssSetup: 3 };
+
   return {
     id: 'jg-v3-block',
     name: '16-Week Block',
@@ -371,6 +449,8 @@
     // first thing to change between cycles is the training maxes, not the plan.
     nextCycle: { days: DAYS, weekOverrides: {} },
     schemes: SCHEMES,
+    roles: ROLES, groupKind: GROUP_KIND, pairs: PAIRS, layouts: LAYOUTS, layoutIds: LAYOUT_IDS,
+    session: SESSION, time: TIME,
     // Volume scaling for everything except the main lift, whose wave table
     // already varies. Realization keeps the full sets: it was cut to
     // two thirds to leave him fresh for the AMRAP, but the AMRAP comes first in the

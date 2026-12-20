@@ -29,7 +29,10 @@
         rounding: P0.defaults.rounding, unit: P0.defaults.unit,
         increments: JSON.parse(JSON.stringify(P0.defaults.increments)),
         bodyweight: P0.defaults.bodyweight,
-        maintenance: P0.defaults.maintenance, surplus: P0.defaults.surplus
+        maintenance: P0.defaults.maintenance, surplus: P0.defaults.surplus,
+        // How many days a week and how long a session can be (minutes; 0 is no limit, the plan in
+        // full). Chosen on the start card; the block is built from them when it starts.
+        days: P0.session.recommended.days, minutes: P0.session.recommended.minutes
       },
       lifts: JSON.parse(JSON.stringify(P0.defaults.lifts)),
       // The user's own copy of the programme: template + overrides, not 36 days.
@@ -67,6 +70,8 @@
       cycleResults: {},
       // {day} while the optional test week before a new cycle is running.
       testWeek: null,
+      // "Short on time today": a session's own cut, by "cycle|week|day": {mins, off, sets, ss}.
+      short: {},
       ui: { tab: 'today', blockWeek: 1, blockDay: 0 }
     };
   }
@@ -178,6 +183,11 @@
   // taken before a change gets the same migrations as the copy on the phone.
   function upgrade(parsed) {
     var base = defaultState();
+    // A block started before training days and session length existed runs the plan in full.
+    if (parsed.settings && parsed.settings.minutes === undefined && parsed.started) {
+      parsed.settings.minutes = 0;
+      parsed.settings.days = ((parsed.programme || {}).days || []).length || 3;
+    }
     Object.keys(base).forEach(function (k) { if (parsed[k] === undefined) { parsed[k] = base[k]; } });
     // settings gained keys after v2 shipped, so backfill inside it too —
     // a state saved before then has no increments at all.
@@ -289,12 +299,21 @@
   function pretty(g) { return String(g || '').replace(/_/g, ' '); }
   var U = function () { return state.settings.unit; };
 
-  function programme() {
+  // opts.plan leaves out any "Short on time today" cut: Block shows the plan, not one session.
+  function programme(opts) {
     return {
       id: P0.id, name: P0.name, weeks: P0.weeks, waveSlots: P0.waveSlots,
       days: state.programme.days, movements: movements(), groups: P0.groups,
-      weekOverrides: state.programme.weekOverrides, phaseRules: P0.phaseRules, rirByWave: P0.rirByWave
+      weekOverrides: state.programme.weekOverrides, phaseRules: P0.phaseRules, rirByWave: P0.rirByWave,
+      cuts: state.programme.cuts || {}, short: opts && opts.plan ? {} : shortMap(),
+      time: P0.time, roles: P0.roles, pairs: P0.pairs, groupKind: P0.groupKind, layouts: P0.layouts, layoutIds: P0.layoutIds
     };
+  }
+  // This cycle's "Short on time today" cuts, by "week|day" as the engine reads them.
+  function shortMap() {
+    var out = {}, pre = (state.cycle || 1) + '|';
+    Object.keys(state.short || {}).forEach(function (k) { if (k.indexOf(pre) === 0) { out[k.slice(pre.length)] = state.short[k]; } });
+    return out;
   }
   function movements() {
     var all = P0.movements.concat(state.customMovements || []);
@@ -403,16 +422,36 @@
   // slots, and every log, override and bump is keyed by slot id, so moving a slot
   // loses nothing. Main lifts stay pinned where they are: only a non-main slot
   // moves, and only past another non-main slot. Returns whether anything moved.
-  function moveSlot(dayIndex, id, dir) {
+  // week: the week being looked at. An exercise the session length leaves out of that week is
+  // stepped over, so a tap always moves the card past one you can see.
+  function moveSlot(dayIndex, id, dir, week) {
     var day = state.programme.days[dayIndex];
     var at = -1;
     day.slots.forEach(function (sl, i) { if (sl.id === id) { at = i; } });
-    var to = at + dir;
-    if (at < 0 || isWaveSlot(day.slots[at]) || to < 0 || to >= day.slots.length || isWaveSlot(day.slots[to])) { return false; }
-    var tmp = day.slots[at]; day.slots[at] = day.slots[to]; day.slots[to] = tmp;
+    var to = moveTarget(dayIndex, at, dir, week);
+    if (at < 0 || isWaveSlot(day.slots[at]) || to < 0) { return false; }
+    var tmp = day.slots.splice(at, 1)[0];
+    day.slots.splice(to, 0, tmp);
     // Remembered so a following block keeps the order the user chose.
     day.userOrder = true;
+    // Supersets pair neighbours, so the fit is worked out again from the next session.
+    if (state.settings.minutes > 0 && started()) {
+      var from = changeFrom();
+      state.programme.cuts = E.planCuts(programme({ plan: true }), state.settings.minutes, from.week, from.day, state.programme.cuts || {});
+    }
     return true;
+  }
+  // Where a slot lands moving one visible place up or down, or -1 if it cannot move.
+  function moveTarget(dayIndex, at, dir, week) {
+    var slots = state.programme.days[dayIndex].slots;
+    if (at < 0) { return -1; }
+    var shown = {};
+    E.slotsFor(programme({ plan: true }), week || state.cursor.week, dayIndex).forEach(function (x) { shown[x.id] = true; });
+    for (var i = at + dir; i >= 0 && i < slots.length; i += dir) {
+      if (isWaveSlot(slots[i])) { return -1; }
+      if (shown[slots[i].id]) { return i; }
+    }
+    return -1;
   }
   // Keeps the Expand all / Collapse all button in step with the cards.
   function syncBlockAll() {
@@ -424,13 +463,10 @@
   }
 
   // Whether a slot can move up (-1) or down (1) without passing a main lift or the end.
-  function canMoveSlot(dayIndex, id, dir) {
+  function canMoveSlot(dayIndex, id, dir, week) {
     var slots = state.programme.days[dayIndex].slots;
     for (var i = 0; i < slots.length; i++) {
-      if (slots[i].id === id) {
-        var to = i + dir;
-        return !isWaveSlot(slots[i]) && to >= 0 && to < slots.length && !isWaveSlot(slots[to]);
-      }
+      if (slots[i].id === id) { return !isWaveSlot(slots[i]) && moveTarget(dayIndex, i, dir, week) >= 0; }
     }
     return false;
   }
@@ -639,9 +675,10 @@
     return '<div class="card sess">' +
       '<div class="sess-kicker">' + ((state.cycle || 1) > 1 ? 'Cycle ' + state.cycle + ' · ' : '') + 'Week ' + week + ' of ' + P0.weeks + ' · ' + esc(d.name) + '</div>' +
       '<div class="sess-title">' + esc(mains.length ? mains.map(function (m) { return m.movement; }).join(' + ') : d.name) + ' day</div>' +
-      '<div class="tags"><span class="pill accent">' + wave + ' wave</span><span class="pill">' + phase + '</span>' + '<span class="pill jg-sets"></span><span class="pill sess-clock" hidden></span>' + '</div>' +
+      '<div class="tags"><span class="pill accent">' + wave + ' wave</span><span class="pill">' + phase + '</span>' + '<span class="pill jg-sets"></span><span class="pill sess-clock" hidden></span>' + '<span class="pill sess-est">about ' + sessionMinutes(week, day) + ' min</span>' + '</div>' +
       '<div class="weekticks" style="grid-template-columns:repeat(' + P0.weeks + ',1fr)" aria-hidden="true">' + ticks + '</div>' +
       (note ? '<p class="phase-note">' + note + '</p>' : '') +
+      shortHtml(week, day) +
       '</div>';
   }
 
@@ -784,8 +821,8 @@
         // skipping it is a decision about the session, not one exercise.
         (!isMain ? '<div class="row"><button type="button" class="small swap-btn" data-action="swap-open" data-slot="' + esc(p.id) + '">Swap exercise</button>' +
           '<button type="button" class="small skip-btn" data-action="skip-open" data-slot="' + esc(p.id) + '">Skip exercise</button></div>' +
-          '<div class="row"><button type="button" class="small move-btn" data-action="move-slot" data-dir="-1" data-slot="' + esc(p.id) + '"' + (canMoveSlot(day, p.id, -1) ? '' : ' disabled') + '>▲ Move up</button>' +
-          '<button type="button" class="small move-btn" data-action="move-slot" data-dir="1" data-slot="' + esc(p.id) + '"' + (canMoveSlot(day, p.id, 1) ? '' : ' disabled') + '>▼ Move down</button></div>' : '') +
+          '<div class="row"><button type="button" class="small move-btn" data-action="move-slot" data-dir="-1" data-slot="' + esc(p.id) + '"' + (canMoveSlot(day, p.id, -1, week) ? '' : ' disabled') + '>▲ Move up</button>' +
+          '<button type="button" class="small move-btn" data-action="move-slot" data-dir="1" data-slot="' + esc(p.id) + '"' + (canMoveSlot(day, p.id, 1, week) ? '' : ' disabled') + '>▼ Move down</button></div>' : '') +
         (clearable ? '<div class="row"><button type="button" class="small clear-ex-btn" data-action="clear-exercise" data-slot="' + esc(p.id) + '">Clear exercise</button></div>' : '') +
         '</details>' + (swapping ? swapPanel(p) : '') + (skipping ? skipPanel(p) : '')
       : '';
@@ -1566,7 +1603,7 @@
     return sessionHeader(week, day) + readinessCard(week, day) + endNote +
       prescribed.map(function (p, i) {
         var html = renderSlot(p, week, day, i);
-        var startsPair = function (q) { return q && /superset with/i.test(q.note || (q.slot && q.slot.note) || ''); };
+        var startsPair = function (q) { return q && ((q.slot && q.slot.ss) || /superset with/i.test(q.note || (q.slot && q.slot.note) || '')); };
         if (startsPair(p) && prescribed[i + 1]) { return html.replace('class="card slot', 'class="card slot ss-a'); }
         if (startsPair(prescribed[i - 1])) { return html.replace('class="card slot', 'class="card slot ss-b'); }
         return html;
@@ -1607,7 +1644,7 @@
 
   function viewBlock() {
     var week = state.ui.blockWeek, day = state.ui.blockDay;
-    var pr = programme();
+    var pr = programme({ plan: true });
     var opts = weekOptionsHtml(week);
     var slots = E.slotsFor(pr, week, day);
     var trackedNames = state.lifts.map(function (l) { return l.name; });
@@ -1676,8 +1713,8 @@
         '<div class="slot-sum"><button type="button" class="sum-main" data-action="block-toggle" data-slot="' + esc(s.id) + '" aria-expanded="' + open + '">' +
         '<span class="sum-name">' + esc(s.movement) + '</span>' +
         '<span class="sum-meta">' + (s.tag ? '<span class="kindtag ' + s.kind + '">' + esc(s.tag) + '</span> ' : '') + esc(loadTxt) + '</span></button>' +
-        (isMain ? '' : '<span class="sum-move"><button type="button" class="small move-btn" data-action="block-move" data-dir="-1" data-slot="' + esc(s.id) + '" aria-label="Move up"' + (canMoveSlot(day, s.id, -1) ? '' : ' disabled') + '>▲</button>' +
-          '<button type="button" class="small move-btn" data-action="block-move" data-dir="1" data-slot="' + esc(s.id) + '" aria-label="Move down"' + (canMoveSlot(day, s.id, 1) ? '' : ' disabled') + '>▼</button></span>') +
+        (isMain ? '' : '<span class="sum-move"><button type="button" class="small move-btn" data-action="block-move" data-dir="-1" data-slot="' + esc(s.id) + '" aria-label="Move up"' + (canMoveSlot(day, s.id, -1, week) ? '' : ' disabled') + '>▲</button>' +
+          '<button type="button" class="small move-btn" data-action="block-move" data-dir="1" data-slot="' + esc(s.id) + '" aria-label="Move down"' + (canMoveSlot(day, s.id, 1, week) ? '' : ' disabled') + '>▼</button></span>') +
         '</div>' +
         '<div class="slot-body"' + (open ? '' : ' hidden') + '>' +
         '<div class="row wrap">' + groupSel + movSel + '</div>' +
@@ -1696,7 +1733,7 @@
       '<div class="row block-tools"><button type="button" class="small" data-action="block-all" data-mode="' + (slots.every(function (x) { return blockOpen[day + '|' + x.id]; }) ? 'collapse' : 'expand') + '">' +
       (slots.every(function (x) { return blockOpen[day + '|' + x.id]; }) ? 'Collapse all' : 'Expand all') + '</button>' +
       '<span class="hint" style="margin:0">Tap an exercise to edit it. ▲▼ change the order.</span></div>' +
-      rows +
+      rows + blockFitHtml(pr, week, day) +
       '<div class="card"><div class="row">' +
       '<button type="button" class="primary" data-action="save-slots">Save this week</button>' +
       '<button type="button" data-action="push-all">Apply to all ' + P0.weeks + ' weeks</button>' +
@@ -1756,7 +1793,7 @@
     // The start card (v3 only): until the block has started, during a test
     // week, and in the last week of a block.
     var showStart = startCardShown();
-    return (showStart ? newCycleCard() : '') + (started() ? startCard : '') + rmCalculatorCard() +
+    return (showStart ? newCycleCard() : '') + (started() ? startCard + trainingTimeCard() : '') + rmCalculatorCard() +
       '<section class="card"><h2>Training maxes</h2>' +
       '<p class="hint">Every lift here can be used as a percentage-based load. Only lifts used as a <b>main</b> lift take an AMRAP and progress automatically — see Progress.</p>' +
       '<table class="table"><thead><tr><th>Lift</th><th>TM (' + U() + ')</th><th>Per-rep increment</th><th></th></tr></thead><tbody>' +
@@ -2968,8 +3005,13 @@
   // Close this cycle and start the next from week 1. The finished cycle is
   // archived whole; Last time, prefills and the CSV keep reading it.
   function startNextCycle(startTms) {
-    var tpl = JSON.parse(JSON.stringify(P0.nextCycle));
-    var oldPr = programme();
+    // The new block is built for the days and session length on the start card. Swaps and a
+    // reordered day carry over only when the number of days is the same: on another layout the
+    // days hold other exercises.
+    var built = E.buildPlan(P0, state.settings.days, state.settings.minutes);
+    var tpl = { days: built.days, weekOverrides: {} };
+    var oldPr = programme({ plan: true });
+    var sameLayout = oldPr.days.length === tpl.days.length;
     tpl.days.forEach(function (day, d) {
       day.slots.forEach(function (sl, i) {
         if (isWaveSlot(sl)) { return; }
@@ -2979,8 +3021,8 @@
         // only where the new template left that slot alone — a slot the new
         // template changed on purpose keeps the new choice, and a slot id that
         // now means a different exercise must not inherit the old one's swap.
-        if (sl.kind === 'accessory' && oldPr.days[d] && oldPr.days[d].name === day.name) {
-          var was = E.slotsFor(oldPr, P0.weeks, d).filter(function (x) { return x.id === sl.id; })[0];
+        if (sameLayout && sl.kind === 'accessory' && oldPr.days[d] && oldPr.days[d].name === day.name) {
+          var was = E.slotsFor(oldPr, P0.weeks, d, { all: true }).filter(function (x) { return x.id === sl.id; })[0];
           var oldBase = oldPr.days[d].slots.filter(function (x) { return x.id === sl.id; })[0];
           // Not if the swapped-in exercise is already elsewhere in the new template's day: a v2
           // swap to the DB hammer curl, carried into v3, put two on Day 2 (v3 already has one) and
@@ -3005,7 +3047,7 @@
     // slots the old day had come first in its order, any new ones follow in template order.
     tpl.days.forEach(function (day, d) {
       var was = oldPr.days[d];
-      if (!was || !was.userOrder || was.name !== day.name) { return; }
+      if (!sameLayout || !was || !was.userOrder || was.name !== day.name) { return; }
       var rank = {};
       was.slots.forEach(function (x, i) { rank[x.id] = i; });
       var spots = [], movable = [];
@@ -3028,7 +3070,10 @@
     Object.keys(startTms).forEach(function (name) {
       state.lifts.forEach(function (l) { if (nameKey(l.name) === nameKey(name) && startTms[name] > 0) { l.tm = startTms[name]; } });
     });
-    state.programme = { days: tpl.days, weekOverrides: tpl.weekOverrides };
+    state.programme = { days: tpl.days, weekOverrides: tpl.weekOverrides, layout: built.layout, cuts: {} };
+    // Fitted again after the carried swaps and order, so the cuts see the exercises really there.
+    state.programme.cuts = E.planCuts(programme({ plan: true }), state.settings.minutes, 1, 0, {});
+    state.short = {};
     state.logs = {}; state.tracker = {}; state.trackerBase = {};
     state.cursor = { week: 1, day: 0 };
     state.backupThrough = 0; state.backupDismissedThrough = 0;
@@ -3039,6 +3084,9 @@
 
   // First start with nothing to bring across: apply the starting maxes and go.
   function beginBlock(startTms) {
+    var built = E.buildPlan(P0, state.settings.days, state.settings.minutes);
+    state.programme = { days: built.days, weekOverrides: {}, layout: built.layout, cuts: built.cuts };
+    state.short = {};
     Object.keys(startTms).forEach(function (name) {
       state.lifts.forEach(function (l) { if (nameKey(l.name) === nameKey(name) && startTms[name] > 0) { l.tm = startTms[name]; } });
     });
@@ -3056,8 +3104,8 @@
   function welcomeView() {
     return '<div class="card sess"><div class="sess-kicker">Welcome</div>' +
       '<div class="sess-title">Set up your block</div>' +
-      '<p class="phase-note">A 16-week block: squat and overhead press on Day 1, bench on Day 2, deadlift on Day 3. ' +
-      'Set your training maxes first — the wave tables and every support weight follow from them.</p>' +
+      '<p class="phase-note">A 16-week strength block on 2, 3 or 4 days a week, fitted to the time you have. ' +
+      'Choose your days and session length, then set your training maxes: the wave tables and every main-lift weight follow from them.</p>' +
       '<div class="row"><button type="button" class="small" data-action="open-guide">New here? Read the guide</button></div></div>' + newCycleCard();
   }
 
@@ -3070,7 +3118,7 @@
     return card('How this app works',
         '<p>It runs a <b>16-week strength block</b> in four waves of rising weight and falling reps. Each wave ends with an all-out set, and that set decides your next training max.</p>' +
         list('ul', [
-          '<b>Day 1</b> is squat and overhead press, <b>Day 2</b> bench, <b>Day 3</b> deadlift. These are the main lifts. Each day then has a few accessory exercises.',
+          'You choose <b>2, 3 or 4 days a week</b> and how long a session can be. The four <b>main lifts</b> (squat, bench press, deadlift and overhead press) are each trained once a week: two a day on 2 days; squat and overhead press, then bench, then deadlift on 3 days; one a day on 4. Each day then has accessory exercises, fitted to the time.',
           'The block is <b>four waves of four weeks: 10s, 8s, 5s and 3s</b>. The number is the rep target on the main lifts, so the weight goes up and the reps come down as the block goes on.',
           'Every wave has the same four weeks: <b>Accumulation</b> (more sets, stop 2–3 reps short), <b>Intensification</b> (heavier, stop 1–2 short), <b>Realization</b> (one all-out set that sets your next training max) and <b>Deload</b> (light, to recover).',
           'Main-lift weights come from your <b>training max (TM)</b>, which is 90% of your one-rep max. Get the TM right and every main-lift weight in the block follows from it.'
@@ -3079,6 +3127,7 @@
         list('ol', [
           '<b>Add it to your home screen.</b> In Safari tap Share, then Add to Home Screen, and open it from there. Your data is kept on this phone only, and Safari can clear a website\'s data after 7 days without a visit; a home-screen app is kept.',
           '<b>Check units, bar and plates</b> (Settings: Block, Bar and plates): kg or lb, your bar, and the plates your gym has, so the plate line under each set is right.',
+          '<b>Choose your days and session length</b> on the start card. The preview shows each day, its exercises and about how long it takes; the heavier weeks at the end of the block trim the lowest-priority work so the session still fits.',
           '<b>Set the weight jumps</b> (Settings: Weight jumps): how much a weight goes up for each kind of kit. Look at your gym\'s dumbbells and pin stacks. One exercise can have its own jump in Library.',
           '<b>Give each main lift a starting max</b> on the start card, in one of three ways: run the <b>test week</b> (a heavy triple on each lift), use the <b>1RM calculator</b> in Settings if you have logged sets, or <b>type a heavy set</b> you did recently, of 10 reps or fewer. The app takes 90% of the estimated 1RM as the training max.',
           'Press <b>Start block</b>. Week 1, Day 1 opens on Today.'
@@ -3087,7 +3136,9 @@
       card('Logging a session (Today)',
         list('ul', [
           'At the top, <b>How are you today?</b> asks four quick questions (sleep, stress, soreness, motivation, 1 to 5). It does not change the plan; Progress sets it beside how your sessions went. Tap <b>Not today</b> to leave it.',
-          'Work down the page. The open card shows <b>Next</b>: the set to do, its weight and the plates on each side.',
+          'Work down the page. The open card shows <b>Next</b>: the set to do, its weight and the plates on each side. The session title says about how long the session takes.',
+          '<b>Short on time today?</b> (under the session title) fits this one session into the time you have: the main lifts stay as written, and the lowest-priority accessories are paired into supersets, trimmed or left out. Anything already logged stays. <b>Back to the full session</b> undoes it, and the rest of the block is unchanged.',
+          'Two exercises joined with a bracket are a <b>superset</b>: one set of each in turn, resting after the pair. With a training partner, take one machine each and swap.',
           '<b>Main lift:</b> tap <b>Done</b> to log the set as written. The last set is the <b>AMRAP</b>: tap <b>Enter reps</b> and type what you got. In Accumulation and Intensification also tap how many reps you had left (<b>RIR</b>) to judge the effort; the set is marked <b>harder</b> or <b>easier</b> when that falls outside the week\'s range. Realization is all out, so it asks for the reps only. Only an all-out set (a Realization AMRAP, or a set with 0 left) moves your training max or 1RM: RIR is a record of effort, never added to the reps. How hard to push depends on the week: 2–3 reps short in Accumulation, 1–2 short in Intensification, all out in Realization. The training max moves on the reps alone.',
           '<b>Accessories:</b> tap the number of <b>reps you did</b>. The last button (the top of the range plus one) opens the set to type more.',
           '<b>Edit set</b> opens the set to change its weight or reps first. Tap the reps or weight box to type on the number pad (the phone keyboard never opens), or use − and +. Change the weight on one set and the sets after it follow.',
@@ -3109,7 +3160,7 @@
           '<b>Block</b>: all 16 weeks. Change an exercise, its sets, reps or weight for every week at once, and use ▲▼ to change the order (main lifts stay first).',
           '<b>Progress</b>: training maxes, charts, personal bests, and the AMRAP ledger where you apply a new TM.',
           '<b>Library</b>: every exercise, with its kit, weight jump and rep range. A change here follows the exercise wherever it is in the plan.',
-          '<b>Setup</b>: training maxes, units, plates, rest timer, theme, and your data. This guide is here too.',
+          '<b>Setup</b>: training days and session length, training maxes, units, plates, rest timer, theme, and your data. This guide is here too. A new session length applies from the next session; the number of days changes at the start of the next block.',
           'Block, Progress, Library and Setup each have a row of <b>section buttons</b> at the top that stays there as you scroll: tap one to go straight to that part.',
           'On a card in Today, <b>More</b> has a <b>pinned note</b> (seat height, grip: it shows every time you do that exercise), <b>Swap</b> (for this session or from now on), <b>Skip</b> with a reason, the order buttons and <b>Clear exercise</b>. Main lifts cannot be swapped or skipped, because their AMRAP sets your max.'
         ])) +
@@ -3121,7 +3172,178 @@
           '<b>Reset</b> asks first, saves a backup, and can be undone until the app is closed.'
         ])) +
       card('At the end of the block',
-        '<p>In week 16 a <b>Start cycle 2</b> card appears on Today and in Setup. Run a test week or use the 1RM calculator for new maxes, then start. The finished block is kept in your history, and accessory weights and swaps carry over.</p>');
+        '<p>In week 16 a <b>Start cycle 2</b> card appears on Today and in Setup. Choose your days and session length again, run a test week or use the 1RM calculator for new maxes, then start. The finished block is kept in your history, and accessory weights carry over (swaps too, if the number of days stays the same).</p>');
+  }
+
+
+  /* ---------------- training days and session length ---------------- */
+
+  // The lengths offered for a number of days (0 is no limit), and whether one runs tight.
+  function lengthOptions(days) { return (P0.session.options[days] || [75]).slice(); }
+  function isTight(days, mins) { return ((P0.session.tight || {})[days] || []).indexOf(mins) !== -1; }
+  function lengthLabel(mins) { return mins > 0 ? mins + ' min' : 'No limit'; }
+  // Keeps a length the days can take: the same one if offered, else the nearest above, else the longest.
+  function fitLength(days, mins) {
+    var opts = lengthOptions(days);
+    if (opts.indexOf(mins) !== -1) { return mins; }
+    var timed = opts.filter(function (m) { return m > 0; }).sort(function (a, b) { return a - b; });
+    var up = timed.filter(function (m) { return m >= mins; })[0];
+    return up || timed[timed.length - 1];
+  }
+  function exerciseLine(p) {
+    return p.movement + ' ' + p.sets.length + ' × ' + E.repsLabel(p.sets[0] ? p.sets[0].reps : p.slot.reps, p.repsTop);
+  }
+
+  // What a choice of days and length gives: each day's main lifts, accessories and minutes in
+  // weeks 1-8, and what the heavier weeks (13-16) leave out or trim. Built from the same plan
+  // Start block will build.
+  function planPreviewHtml(days, mins) {
+    var built = E.buildPlan(P0, days, mins);
+    var pr = programme({ plan: true });
+    pr.days = built.days; pr.cuts = built.cuts; pr.weekOverrides = {}; pr.short = {};
+    var over = [];
+    var html = built.days.map(function (d, i) {
+      var w1 = E.prescribeDay(pr, 1, i, ctx()), w13 = E.prescribeDay(pr, 13, i, ctx());
+      var m1 = E.dayMinutes(pr, w1), m13 = E.dayMinutes(pr, w13);
+      if (mins > 0 && m13 > mins) { over.push(d.name + ' takes about ' + m13 + ' min in weeks 13–16'); }
+      var mains = w1.filter(function (p) { return isWaveSlot(p.slot); }).map(function (p) { return p.movement; });
+      var acc = w1.filter(function (p) { return !isWaveSlot(p.slot); });
+      var parts = [];
+      for (var k = 0; k < acc.length; k++) {
+        if (acc[k].slot.ss && acc[k + 1]) { parts.push('<span class="pp-ss">' + esc(exerciseLine(acc[k])) + ' + ' + esc(exerciseLine(acc[k + 1])) + '</span>'); k++; }
+        else { parts.push(esc(exerciseLine(acc[k]))); }
+      }
+      var ids13 = {};
+      w13.forEach(function (p) { ids13[p.id] = p; });
+      var gone = acc.filter(function (p) { return !ids13[p.id]; }).map(function (p) { return p.movement; });
+      var less = acc.filter(function (p) { return ids13[p.id] && ids13[p.id].sets.length < p.sets.length; })
+        .map(function (p) { return p.movement + ' to ' + ids13[p.id].sets.length + ' sets'; });
+      var heavy = gone.length || less.length
+        ? '<div class="hint sm">Weeks 13–16: ' + esc([gone.length ? 'leaves out ' + gone.join(', ') : '', less.join(', ')].filter(Boolean).join('; ')) + '.</div>' : '';
+      return '<div class="pp-day"><div class="pp-head"><b>' + esc(d.name) + '</b> · ' + esc(mains.join(' + ')) +
+        '<span class="pp-min">about ' + m1 + ' min' + (m13 !== m1 ? ' (' + m13 + ' in weeks 13–16)' : '') + '</span></div>' +
+        '<div class="pp-acc">' + (parts.length ? parts.join(' · ') : 'Main lifts only') + '</div>' + heavy + '</div>';
+    }).join('');
+    var note = mins > 0
+      ? 'Every main lift is trained once a week with its own wave and AMRAP. Accessories are fitted to the time; the heavier weeks trim the lowest-priority work. A pair joined with + is a superset.' +
+        (over.length ? ' Tight: ' + over.join('; ') + '.' : '')
+      : 'The plan in full, with nothing fitted to a time.';
+    return '<p class="hint">' + esc(note) + '</p>' + html;
+  }
+
+  function planPickHtml() {
+    var days = state.settings.days || 3, mins = fitLength(days, state.settings.minutes);
+    var segBtn = function (action, val, label, on, extra) {
+      return '<button type="button" data-action="' + action + '" data-v="' + val + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + label + (extra || '') + '</button>';
+    };
+    return '<div class="plan-pick">' +
+      '<div class="pp-k">Days a week</div><div class="seg pp-days" role="group" aria-label="Days a week">' +
+      [2, 3, 4].map(function (n) { return segBtn('plan-days', n, n + ' days', n === days); }).join('') + '</div>' +
+      '<div class="pp-k">Session length</div><div class="seg pp-mins" role="group" aria-label="Session length">' +
+      lengthOptions(days).map(function (m) { return segBtn('plan-min', m, lengthLabel(m), m === mins, isTight(days, m) ? '<small> tight</small>' : ''); }).join('') + '</div>' +
+      '<div class="pp-preview">' + planPreviewHtml(days, mins) + '</div></div>';
+  }
+  // Repaints the picker in place, so the maxes typed in the start card stay as they are.
+  function paintPlanPick() {
+    var el = document.querySelector('.plan-pick');
+    if (el) { el.outerHTML = planPickHtml(); }
+  }
+
+  // The session after this one, or this one if nothing is logged in it yet: where a change of
+  // length starts, so a session in progress keeps its plan.
+  function changeFrom() {
+    var w = state.cursor.week, d = state.cursor.day;
+    var l = state.logs[logKey(w, d)];
+    var touched = l && Object.keys(l.slots || {}).some(function (k) { return ((l.slots[k] || {}).sets || []).some(function (x) { return x && x.reps; }); });
+    if (!touched) { return { week: w, day: d }; }
+    var n = programme().days.length;
+    return d < n - 1 ? { week: w, day: d + 1 } : { week: w + 1, day: 0 };
+  }
+  // Fits the rest of the block to a new session length. Sessions before the change keep theirs.
+  function changeLength(mins) {
+    var from = changeFrom();
+    state.settings.minutes = mins;
+    state.programme.layout = { days: programme().days.length, minutes: mins };
+    state.programme.cuts = E.planCuts(programme({ plan: true }), mins, from.week, from.day, state.programme.cuts || {});
+    return from;
+  }
+
+  // Minutes of the last few sessions, from the first logged set to the last.
+  function loggedMinutes(n) {
+    var out = [];
+    Object.keys(state.logs || {}).forEach(function (k) {
+      var l = state.logs[k];
+      if (l && l.startedAt && l.lastAt && l.lastAt > l.startedAt) { out.push({ at: l.lastAt, min: (l.lastAt - l.startedAt) / 60000 }); }
+    });
+    out.sort(function (a, b) { return b.at - a.at; });
+    out = out.slice(0, n || 3);
+    // Up to the last set, so a few minutes more for its rest and packing away.
+    return out.length ? { count: out.length, avg: Math.round(out.reduce(function (t, x) { return t + x.min; }, 0) / out.length) + 5 } : null;
+  }
+
+  function sessionMinutes(week, day, pr) {
+    pr = pr || programme();
+    return E.dayMinutes(pr, E.prescribeDay(pr, week, day, ctx()));
+  }
+
+  // Setup: the days and length the block runs on. The length can change at any time and applies
+  // from the next session; the days change at the start of the next block.
+  function trainingTimeCard() {
+    var days = programme().days.length, mins = state.settings.minutes || 0;
+    var opts = lengthOptions(days);
+    if (opts.indexOf(mins) === -1) { opts.push(mins); }
+    var est = sessionMinutes(state.cursor.week, state.cursor.day, programme({ plan: true }));
+    var lm = loggedMinutes(3);
+    return '<section class="card training-time"><h2>Training days and time</h2>' +
+      '<p class="hint"><b>' + days + ' days a week, ' + (mins > 0 ? mins + ' minutes' : 'no time limit') + '.</b> ' +
+      'The number of days changes at the start of the next block (its start card). The session length can change now: the plan is fitted again from the next session, and the sessions before it keep theirs. The main lifts never change.</p>' +
+      '<div class="seg tt-mins" role="group" aria-label="Session length">' + opts.map(function (m) {
+        return '<button type="button" data-action="set-length" data-v="' + m + '" class="' + (m === mins ? 'on' : '') + '" aria-pressed="' + (m === mins) + '">' + lengthLabel(m) + (isTight(days, m) ? '<small> tight</small>' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<p class="hint tt-est">This session is planned at about ' + est + ' min.' +
+      (lm ? ' Your last ' + (lm.count === 1 ? 'session' : lm.count + ' sessions') + ' took about ' + lm.avg + ' min' + (lm.count > 1 ? ' on average' : '') + '.' : '') + '</p></section>';
+  }
+
+  /* ---------------- short on time today ---------------- */
+
+  var shortOpen = false;
+  function shortKey(week, day) { return (state.cycle || 1) + '|' + week + '|' + day; }
+  function loggedCount(entry) { return ((entry || {}).sets || []).filter(function (x) { return x && x.reps; }).length; }
+  // Fits this one session into the time there is, by the same rules as the plan. Exercises with
+  // sets logged stay, and keep at least those sets. The main lifts are never cut.
+  function shortSession(week, day, mins) {
+    var pres = E.prescribeDay(programme({ plan: true }), week, day, ctx());
+    var log = state.logs[logKey(week, day)] || { slots: {} };
+    var mains = pres.filter(function (p) { return isWaveSlot(p.slot); }).map(function (p) { return p.sets.length; });
+    var items = pres.filter(function (p) { return !isWaveSlot(p.slot); }).map(function (p) {
+      return { id: p.id, movement: p.movement, sets: p.sets.length, keep: loggedCount(log.slots[p.id]), ss: !!p.slot.ss };
+    });
+    var f = E.fitDay(programme(), mains, items, mins);
+    // A deload halves the sets again on the way through, so a trim there would cut twice.
+    if (E.phaseFor(week) === 'Deload') { f.sets = {}; }
+    return { mins: mins, off: f.off, sets: f.sets, ss: f.ss, min: f.min, fits: f.fits };
+  }
+  function shortHtml(week, day) {
+    var cur = (state.short || {})[shortKey(week, day)];
+    if (cur) {
+      var plan = E.prescribeDay(programme({ plan: true }), week, day, ctx());
+      var gone = plan.filter(function (p) { return cur.off[p.id]; }).map(function (p) { return p.movement; });
+      var less = plan.filter(function (p) { return cur.sets[p.id] !== undefined; }).map(function (p) { return p.movement + ' to ' + cur.sets[p.id] + ' sets'; });
+      return '<div class="short-on"><b>Short session · about ' + sessionMinutes(week, day) + ' min.</b> ' +
+        (gone.length ? 'Left out today: ' + esc(gone.join(', ')) + '. ' : '') + (less.length ? esc(less.join(', ')) + '. ' : '') +
+        (!gone.length && !less.length ? 'Supersets save the time today. ' : '') +
+        (cur.fits ? '' : 'The main lifts alone take longer than ' + cur.mins + ' min, so this is as short as it goes. ') +
+        'The plan for the rest of the block is unchanged.' +
+        '<div class="row"><button type="button" class="small" data-action="short-clear">Back to the full session</button></div></div>';
+    }
+    var est = sessionMinutes(week, day);
+    var choices = [30, 45, 60, 75].filter(function (m) { return m <= est - 5; });
+    if (!choices.length) { return ''; }
+    if (!shortOpen) { return '<div class="row"><button type="button" class="small" data-action="short-open">Short on time today?</button></div>'; }
+    return '<div class="short-pick"><div class="pp-k">How long have you got?</div><div class="seg" role="group" aria-label="Time today">' +
+      choices.map(function (m) { return '<button type="button" data-action="short-set" data-v="' + m + '">' + m + ' min</button>'; }).join('') + '</div>' +
+      '<p class="hint">The main lifts stay as written. The lowest-priority accessories are paired, trimmed or left out for today only, and anything you have already logged stays.</p>' +
+      '<div class="row"><button type="button" class="small" data-action="short-cancel">Cancel</button></div></div>';
   }
 
   function newCycleCard() {
@@ -3133,10 +3355,11 @@
     var loggedDays = Object.keys(state.logs || {}).filter(function (k) { return state.logs[k] && state.logs[k].date; }).length;
     var from = '';
     return '<section class="card newcycle"><h2>' + (fresh ? 'Start your block' : 'Start cycle ' + nextN) + '</h2>' +
-      '<p class="hint">' + (fresh ? 'This block' : 'Cycle ' + nextN) + ' runs squat and overhead press as main lifts on Day 1, bench on Day 2 for all 16 weeks, deadlift on Day 3. ' +
-      'Supports are fixed weights that go up when every set reaches the top of its range.' +
-      (fresh ? '' : ' Weights carry over from what you are lifting now, and so do exercises you swapped in "from now on".') + '</p>' +
-      from +
+      '<p class="hint">Choose how many days a week you can train and how long a session can be. ' +
+      'The four main lifts (squat, bench press, deadlift, overhead press) are trained once a week each: two a day on 2 days, one a day on 4. ' +
+      'Accessories are fixed weights that go up when every set reaches the top of its range.' +
+      (fresh ? '' : ' Weights carry over from what you are lifting now, and so do exercises you swapped in "from now on" when the number of days stays the same.') + '</p>' +
+      from + planPickHtml() +
       '<p class="hint">Starting training max is 90% of a recent 1RM — the method\'s rule. Give each lift a result: run the <b>test week</b>, <b>upload</b> an exported log, type a heavy set you did recently (10 reps or fewer), or give a 1RM in the <b>1RM calculator</b> in Setup. ' +
       (fresh ? 'Without one it starts from the maxes shown.' : 'Without one, it suggests the lower of your current TM and 90% of your best set from the last six logged weeks.') +
       ' You can still change any number before you start.</p>' +
@@ -3522,6 +3745,15 @@
       oldMovement + ' → ' + name + (scope === 'today' ? ' for today' : ' for ' + changed + ' week' + (changed === 1 ? '' : 's')));
   }
 
+  // What the session length leaves out of this week's day, and its time.
+  function blockFitHtml(pr, week, day) {
+    var all = E.slotsFor(pr, week, day, { all: true });
+    var gone = all.filter(function (s) { return s.off; }).map(function (s) { return s.movement; });
+    var mins = state.settings.minutes || 0;
+    return '<p class="hint block-fit">About ' + sessionMinutes(week, day, pr) + ' min' + (mins > 0 ? ', planned for ' + mins : '') + '.' +
+      (gone.length ? ' Left out this week to fit the time: ' + esc(gone.join(', ')) + '. Change the session length in Setup.' : '') + '</p>';
+  }
+
   function readSlotEdits() {
     var week = state.ui.blockWeek, day = state.ui.blockDay;
     var dayName = state.programme.days[day].name;
@@ -3565,6 +3797,15 @@
       // A different exercise picked here brings its own scheme; the boxes still show the old one's.
       if (mv && patch.movement && mv.dataset.was && nameKey(patch.movement) !== nameKey(mv.dataset.was)) {
         applyScheme(patch, exerciseScheme(patch.movement));
+      }
+      // A set count that is just the plan's (the session length may have trimmed it) is not an
+      // edit: stored, it would pin the trim even after the length changes.
+      var planSl = E.slotsFor({ days: state.programme.days, cuts: state.programme.cuts || {}, weekOverrides: {} }, week, day, { all: true })
+        .filter(function (x) { return x.id === id; })[0];
+      if (planSl && patch.sets === planSl.sets) {
+        delete patch.sets;
+        var curOv = (((state.programme.weekOverrides[week] || {})[dayName] || {}).slots || {})[id];
+        if (curOv) { delete curOv.sets; }
       }
       setOverride(week, dayName, id, patch);
     });
@@ -3900,7 +4141,7 @@
     } else if (a === 'move-slot') {
       readSession();
       swapOpen = null; skipOpen = null; moveOpen = btn.dataset.slot;
-      moveSlot(state.cursor.day, btn.dataset.slot, Number(btn.dataset.dir));
+      moveSlot(state.cursor.day, btn.dataset.slot, Number(btn.dataset.dir), state.cursor.week);
       save(); render();
     } else if (a === 'block-toggle') {
       var bcard = btn.closest('.slotedit'), bkey = state.ui.blockDay + '|' + btn.dataset.slot;
@@ -3918,7 +4159,7 @@
       syncBlockAll();
     } else if (a === 'block-move') {
       readSlotEdits();
-      moveSlot(state.ui.blockDay, btn.dataset.slot, Number(btn.dataset.dir));
+      moveSlot(state.ui.blockDay, btn.dataset.slot, Number(btn.dataset.dir), state.ui.blockWeek);
       save(); render();
     } else if (a === 'test-week') {
       state.testWeek = { day: 0 }; state.ui.tab = 'today'; save(); render();
@@ -3935,6 +4176,35 @@
       save(); render();
     } else if (a === 'upload-results') {
       document.getElementById('results-file').click();
+    } else if (a === 'plan-days') {
+      state.settings.days = Number(btn.dataset.v);
+      state.settings.minutes = fitLength(state.settings.days, state.settings.minutes);
+      save(); paintPlanPick();
+    } else if (a === 'plan-min') {
+      state.settings.minutes = Number(btn.dataset.v);
+      save(); paintPlanPick();
+    } else if (a === 'set-length') {
+      var nm = Number(btn.dataset.v);
+      if (nm === (state.settings.minutes || 0)) { return; }
+      if (!window.confirm('Fit the plan to ' + (nm > 0 ? nm + ' minutes' : 'no time limit') + ' from the next session? Sessions already logged keep theirs, and the main lifts never change.')) { return; }
+      var fr = changeLength(nm); save(); render();
+      toast('Session length ' + lengthLabel(nm) + ' from week ' + fr.week + ', ' + programme().days[fr.day].name);
+    } else if (a === 'short-open') {
+      shortOpen = true; render();
+    } else if (a === 'short-cancel') {
+      shortOpen = false; render();
+    } else if (a === 'short-set') {
+      readSession();
+      state.short = state.short || {};
+      var sc = shortSession(state.cursor.week, state.cursor.day, Number(btn.dataset.v));
+      state.short[shortKey(state.cursor.week, state.cursor.day)] = sc;
+      shortOpen = false; save(); render();
+      toast('Short session · about ' + sessionMinutes(state.cursor.week, state.cursor.day) + ' min');
+    } else if (a === 'short-clear') {
+      readSession();
+      delete state.short[shortKey(state.cursor.week, state.cursor.day)];
+      save(); render();
+      toast('Back to the full session');
     } else if (a === 'begin-block') {
       var btms = {};
       document.querySelectorAll('.nc-tm').forEach(function (el) { var v = num(el.value); if (v !== null) { btms[el.dataset.lift] = v; } });

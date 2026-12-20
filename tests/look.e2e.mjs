@@ -26,6 +26,8 @@ const newPage = async () => {
   pg.on('pageerror', e => { throw new Error('Page error: ' + e.message); });
   pg.on('dialog', d => d.accept());
   await pg.goto(URL);
+  // This file was written for the plan in full (3 days, no time limit).
+  await pg.evaluate(() => { const m = document.querySelector('[data-action="plan-min"][data-v="0"]'); if (m) { m.click(); } });
   await pg.click('[data-action="begin-block"]');
   await pg.waitForTimeout(300);
   // The readiness card sits above the session; this file is about logging, so it is put away.

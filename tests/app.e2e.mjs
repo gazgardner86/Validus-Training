@@ -65,6 +65,9 @@ const newPage = async (ctx) => {
     const pageProto = Object.getPrototypeOf(probe);
     const origClick = pageProto.click;
     pageProto.click = async function (sel, o) {
+      // These tests were written for the plan in full (3 days, no time limit), so Start block takes
+      // that unless a test chose its own days and length first (page.ownPlan).
+      if (typeof sel === 'string' && /begin-block|start-cycle/.test(sel) && !this.ownPlan) { await fullPlan(this); }
       const r = await origClick.call(this, sel, o);
       if (typeof sel === 'string' && /tab-block|block-day/.test(sel)) {
         await this.evaluate(() => { const b = document.querySelector('[data-action="block-all"][data-mode="expand"]'); if (b) { b.click(); } });
@@ -74,6 +77,12 @@ const newPage = async (ctx) => {
   }
   
   await probe.close();
+}
+async function fullPlan(pg) {
+  await pg.evaluate(() => {
+    const d = document.querySelector('[data-action="plan-days"][data-v="3"]'); if (d && !d.classList.contains('on')) { d.click(); }
+    const m = document.querySelector('[data-action="plan-min"][data-v="0"]'); if (m && !m.classList.contains('on')) { m.click(); }
+  });
 }
 const st3 = (pg) => pg.evaluate(() => JSON.parse(localStorage.getItem('validus-v1')));
 const tmOf = (pg, lift) => pg.locator('.nc-row[data-lift="' + lift + '"] .nc-tm').inputValue();
@@ -1588,6 +1597,93 @@ console.log('Bars pinned to what is visible (iOS keyboard bug)');
   await vp.close();
 }
 
+
+
+// ---------------------------------------------------------------- days and session length
+console.log('Training days and session length');
+{
+  const tp = await newPage();
+  tp.ownPlan = true;
+  await tp.goto(V3);
+  const segs = async sel => (await tp.locator(sel + ' button').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
+  const onSeg = async sel => (await tp.locator(sel + ' button.on').textContent()).replace(/\s+/g, ' ').trim();
+  ok((await segs('.pp-days')).join('|') === '2 days|3 days|4 days' && (await onSeg('.pp-days')) === '3 days', 'the start card asks for 2, 3 or 4 days, with 3 chosen');
+  ok((await segs('.pp-mins')).join('|') === '60 min tight|75 min|90 min|No limit' && (await onSeg('.pp-mins')) === '75 min', '3 days: 60 (tight), 75, 90 or no limit, with 75 chosen');
+  ok((await tp.locator('.pp-day').count()) === 3 && /about 74 min/.test(await tp.locator('.pp-day').first().textContent()), 'the preview shows each day and its time');
+  ok(/Pec fly machine 3 × 12–15 \+ Rear delt machine/.test(await tp.locator('.pp-day').nth(1).textContent()), 'and the supersets it needs');
+  await tp.fill('.nc-row[data-lift="Squat"] .nc-tm', '130');
+  await tp.click('[data-action="plan-days"][data-v="2"]');
+  ok((await segs('.pp-mins')).join('|') === '75 min|90 min', '2 days offer 75 or 90 only (two main lifts a day)');
+  ok(/Squat \+ Bench press/.test(await tp.locator('.pp-day').first().textContent()) && /Deadlift \+ Overhead press/.test(await tp.locator('.pp-day').nth(1).textContent()), '2 days: squat and bench, then deadlift and press');
+  await tp.click('[data-action="plan-days"][data-v="4"]');
+  ok((await segs('.pp-mins')).join('|') === '45 min|60 min|75 min|90 min', '4 days fit every length');
+  ok((await tmOf(tp, 'Squat')) === '130', 'a max typed in the card stays when the choice changes');
+  await tp.click('[data-action="plan-min"][data-v="45"]');
+  await tp.click('[data-action="begin-block"]');
+  let s4 = await st3(tp);
+  ok(s4.settings.days === 4 && s4.settings.minutes === 45 && s4.programme.days.length === 4, 'Start block builds 4 days of 45 minutes');
+  ok(s4.lifts.find(l => l.name === 'Squat').tm === 130, 'with the maxes from the card');
+  ok(s4.programme.days.every(d => d.slots.filter(x => x.load.kind === 'wave').length === 1), 'one main lift a day');
+  ok((await tp.locator('.sess-title').textContent()) === 'Squat day', 'Day 1 is squat day');
+  const est = Number(((await tp.locator('.sess-est').textContent()).match(/\d+/) || [])[0]);
+  ok(est > 0 && est <= 45, 'the session says about how long it takes (' + est + ' min)');
+  await tapTab(tp, 'block');
+  ok((await tp.locator('.daytab').count()) === 4 && /planned for 45/.test(await tp.locator('.block-fit').textContent()), 'Block has four days and says the time it is planned for');
+  await tapTab(tp, 'today');
+  await tp.click('[data-action="ready-skip"]');
+
+  // Short on time today: log a set of the RDL first, then ask for 30 minutes.
+  const rdl = tp.locator('.card.slot[data-slot="rdl"]');
+  await rdl.locator('.setcell').first().click();
+  await rdl.locator('.editor:visible .in-kg').fill('80');
+  await rdl.locator('.editor:visible [data-action="log-set"]').click();
+  const cardsNow = async () => tp.evaluate(() => [...document.querySelectorAll('.card.slot')].map(c => c.dataset.slot));
+  const before = await cardsNow();
+  await tp.click('[data-action="short-open"]');
+  ok((await tp.locator('[data-action="short-set"]').allTextContents()).join('|') === '30 min', 'Short on time offers the lengths shorter than the session');
+  await tp.click('[data-action="short-set"][data-v="30"]');
+  const after = await cardsNow();
+  ok(after.length < before.length && after.includes('main') && after.includes('rdl'), 'a short session keeps the main lift and the exercise already started (' + after.join(', ') + ')');
+  ok(/Left out today: .*Leg extension/.test(await tp.locator('.short-on').textContent()), 'and says what it left out');
+  ok((await rdl.locator('.setcell.done').count()) === 1, 'the logged set is still logged');
+  s4 = await st3(tp);
+  ok(s4.short['1|1|0'] && s4.short['1|1|0'].mins === 30, 'it is kept for this session only');
+  await tapTab(tp, 'block');
+  ok(/Leg extension/.test(await tp.locator('.card.slotedit').allTextContents().then(t => t.join(' '))), 'Block still shows the plan in full');
+  await tapTab(tp, 'today');
+  await tp.click('[data-action="short-clear"]');
+  ok((await cardsNow()).join() === before.join(), 'Back to the full session puts it all back');
+
+  // Changing the length mid-block: this session has a set logged, so it keeps its plan.
+  await tapTab(tp, 'setup');
+  ok((await tp.locator('.training-time h2').textContent()) === 'Training days and time', 'Setup has the training days and time');
+  ok((await segs('.tt-mins')).join('|') === '45 min|60 min|75 min|90 min', 'with the lengths for 4 days');
+  await tp.click('[data-action="set-length"][data-v="75"]');
+  await toastHas(tp, 'from week 1, Day 2');
+  s4 = await st3(tp);
+  ok(s4.settings.minutes === 75, 'the new length is saved');
+  const pr4 = s4.programme;
+  const offIn = (w, d) => Object.keys((((pr4.cuts[w] || {})[d] || {}).off) || {});
+  ok(offIn(1, 'Day 1').length > 0, 'the session in progress keeps its 45-minute plan');
+  ok(offIn(1, 'Day 2').length === 0 && offIn(2, 'Day 1').length === 0, 'and the sessions after it are fitted to 75');
+  await tp.close();
+}
+{
+  // Three days of 75: the plan from the review document, supersets included.
+  const t3 = await newPage();
+  t3.ownPlan = true;
+  await t3.goto(V3);
+  await t3.click('[data-action="begin-block"]');
+  await t3.click('[data-action="ready-skip"]');
+  const ids = await t3.evaluate(() => [...document.querySelectorAll('.card.slot')].map(c => c.dataset.slot));
+  ok(ids.join() === 'main,main2,a1,a2,a5', '3 days, 75 min, Day 1: squat, press, RDL, cable row and pulldown');
+  await t3.click('[data-action="finish-session"]');
+  await t3.waitForTimeout(300);
+  await t3.evaluate(() => { const d = document.querySelector('#sess-summary'); if (d) { d.remove(); } });
+  const pair = await t3.evaluate(() => [...document.querySelectorAll('.card.slot')].map(c => c.dataset.slot + (c.classList.contains('ss-a') ? ':A' : c.classList.contains('ss-b') ? ':B' : '')));
+  ok(pair.includes('a1:A') && pair.includes('a3:B'), 'Day 2: the pec fly and rear delt machine are shown as a superset (' + pair.join(' ') + ')');
+  await t3.close();
+}
 
 console.log(`\napp.e2e.mjs: ${checks} checks passed`);
 await browser.close();

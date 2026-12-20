@@ -199,9 +199,15 @@
 
   /* ---------------- the day ---------------- */
 
-  function slotsFor(programme, week, dayIndex) {
+  // A day's slots for a week: the base template, then the plan's cuts for the session length
+  // (programme.cuts, by week and day name), then the week's own edits (weekOverrides), then a
+  // cut for this session only (programme.short, "Short on time today", by "week|day index").
+  // A slot cut out (off) is left out, unless opts.all asks for every slot with off marked.
+  // The main lifts are never cut.
+  function slotsFor(programme, week, dayIndex, opts) {
     var day = programme.days[dayIndex];
     var slots = day.slots.map(function (s) { return JSON.parse(JSON.stringify(s)); });
+    applyCut(slots, ((programme.cuts || {})[week] || {})[day.name]);
     var ov = (programme.weekOverrides || {})[week];
     var dayOv = ov && ov[day.name];
     if (dayOv && dayOv.slots) {
@@ -214,7 +220,204 @@
         }
       });
     }
-    return slots;
+    applyCut(slots, (programme.short || {})[week + '|' + dayIndex]);
+    return opts && opts.all ? slots : slots.filter(function (s) { return !s.off; });
+  }
+  function applyCut(slots, cut) {
+    if (!cut) { return; }
+    slots.forEach(function (s) {
+      if (s.load && s.load.kind === 'wave') { return; }
+      if (cut.off && cut.off[s.id]) { s.off = true; }
+      if (cut.sets && cut.sets[s.id] !== undefined) { s.sets = cut.sets[s.id]; }
+      if (cut.ss) { if (cut.ss[s.id]) { s.ss = true; } else { delete s.ss; } }
+    });
+  }
+
+  // ---------------------------------------------------------------- days and session length
+  // The time model and the fitting rules are in programme.js (time, roles, pairs, layouts).
+
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  // An accessory's priority and kind: from the plan's own table, else priority 2 and the kind of
+  // its muscle group (a barbell exercise counts as compound, so it is never put in a superset).
+  function roleOf(programme, name) {
+    var roles = programme.roles || {};
+    if (roles[name]) { return roles[name]; }
+    var key = nameKey(name);
+    for (var k in roles) { if (nameKey(k) === key) { return roles[k]; } }
+    var m = (programme.movements || []).filter(function (x) { return nameKey(x.name) === key; })[0];
+    return { p: 2, kind: (m && (programme.groupKind || {})[m.group]) || 'other', compound: !!(m && m.equip === 'barbell') };
+  }
+  function goodPair(programme, a, b) {
+    return (programme.pairs || []).some(function (x) { return (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a); });
+  }
+  // Most working sets a main lift has in a wave (its Accumulation week): the time is planned for that.
+  function mainSetsIn(week, waveSlots) {
+    var t = WAVES[waveFor(week, waveSlots)] || {};
+    return Object.keys(t).reduce(function (m, ph) { return Math.max(m, t[ph].length); }, 0);
+  }
+
+  function mainMinutes(T, n) { return T.mainSetup + T.warmups * T.warmup + n * T.mainSet + Math.max(0, n - 1) * T.mainRest; }
+  function accMinutes(T, n) { return n > 0 ? T.accSetup + n * T.accSet + (n - 1) * T.accRest : 0; }
+  function pairMinutes(T, a, b) { var n = Math.max(a, b); return T.ssSetup + n * 2 * T.accSet + Math.max(0, n - 1) * T.accRest; }
+  // mains: each main lift's working sets; items: the accessories in order, {sets, ss}, where ss
+  // joins an item to the one after it as a superset.
+  function minutesFor(T, mains, items) {
+    var t = T.general;
+    mains.forEach(function (n) { t += mainMinutes(T, n); });
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].ss && items[i + 1]) { t += pairMinutes(T, items[i].sets, items[i + 1].sets); i++; }
+      else { t += accMinutes(T, items[i].sets); }
+    }
+    return t;
+  }
+  // A prescribed day's minutes (prescribeDay's output), rounded up.
+  function dayMinutes(programme, prescribed) {
+    if (!programme.time) { return null; }
+    var mains = [], items = [];
+    prescribed.forEach(function (p) {
+      if (p.slot.load && p.slot.load.kind === 'wave') { mains.push(p.sets.length); }
+      else { items.push({ sets: p.sets.length, ss: !!p.slot.ss }); }
+    });
+    return Math.ceil(minutesFor(programme.time, mains, items) - 0.01);
+  }
+
+  // Fit a day's accessories into a time. items: [{id, movement, sets, keep}] in order (keep: sets
+  // already logged, which cannot be cut or trimmed below). In order, until it fits: join adjacent
+  // isolation exercises that pair well into supersets; cut priority 3, last first; trim priority 2
+  // to two sets; cut priority 2; trim priority 1 to two sets; cut priority 1. The main lifts are
+  // never touched, so a day whose main lifts alone take longer than the time cannot fit (fits
+  // false). Returns what changed: {off, sets, ss} by slot id, and the minutes.
+  function fitDay(programme, mains, items, budget) {
+    var T = programme.time;
+    var role = {}, sets = {}, off = {}, ss = {};
+    items.forEach(function (it) { role[it.id] = roleOf(programme, it.movement); sets[it.id] = it.sets; if (it.ss) { ss[it.id] = true; } });
+    var live = function () { return items.filter(function (it) { return !off[it.id]; }); };
+    var paired = false;
+    var pairUp = function () {
+      ss = {};
+      var l = live();
+      for (var i = 0; i + 1 < l.length; i++) {
+        var a = role[l[i].id], b = role[l[i + 1].id];
+        if (!a.compound && !b.compound && goodPair(programme, a.kind, b.kind)) { ss[l[i].id] = true; i++; }
+      }
+    };
+    var min = function () { return minutesFor(T, mains, live().map(function (it) { return { sets: sets[it.id], ss: !!ss[it.id] }; })); };
+    if (budget > 0 && min() > budget) { paired = true; pairUp(); }
+    var keep = function (it) { return it.keep > 0; };
+    var cut = function (p) {
+      var it = live().slice().reverse().filter(function (x) { return role[x.id].p === p && !keep(x); })[0];
+      if (!it) { return false; }
+      off[it.id] = true; return true;
+    };
+    var trim = function (p) {
+      var it = live().slice().reverse().filter(function (x) { return role[x.id].p === p && sets[x.id] > Math.max(2, x.keep || 0); })[0];
+      if (!it) { return false; }
+      sets[it.id] = Math.max(2, it.keep || 0); return true;
+    };
+    var steps = [function () { return cut(3); }, function () { return trim(2); }, function () { return cut(2); },
+      function () { return trim(1); }, function () { return cut(1); }];
+    var k = 0;
+    while (budget > 0 && min() > budget && k < steps.length) {
+      if (steps[k]()) { if (paired) { pairUp(); } } else { k++; }
+    }
+    var out = { off: off, sets: {}, ss: ss, min: Math.ceil(min() - 0.01) };
+    items.forEach(function (it) { if (!off[it.id] && sets[it.id] !== it.sets) { out.sets[it.id] = sets[it.id]; } });
+    out.fits = !(budget > 0) || min() <= budget;
+    return out;
+  }
+
+  // The plan's cuts for a session length, from a week and day on (earlier sessions keep theirs).
+  // Every week is fitted for its wave's heaviest week, so the four weeks of a wave match: the
+  // exercises are chosen for weeks 1-8 (five main sets), and the heavier waves (six and seven)
+  // trim or leave out the lowest-priority work. A deload halves the sets, so it is always shorter.
+  // Week edits made in Block are part of what is fitted; a session cut is not.
+  function planCuts(programme, minutes, fromWeek, fromDay, existing) {
+    var cuts = clone(existing || {});
+    var weeks = programme.weeks || 16;
+    var plain = { days: programme.days, weekOverrides: programme.weekOverrides };
+    for (var w = fromWeek; w <= weeks; w++) {
+      programme.days.forEach(function (day, d) {
+        if (w === fromWeek && d < (fromDay || 0)) { return; }
+        if (cuts[w]) { delete cuts[w][day.name]; }
+        if (!(minutes > 0)) { return; }
+        var slots = slotsFor(plain, w, d);
+        var mains = slots.filter(function (s) { return s.load && s.load.kind === 'wave'; }).map(function () { return mainSetsIn(w, programme.waveSlots); });
+        var items = slots.filter(function (s) { return !(s.load && s.load.kind === 'wave'); })
+          .map(function (s) { return { id: s.id, movement: s.movement, sets: s.sets || 1 }; });
+        var f = fitDay(programme, mains, items, minutes);
+        if (Object.keys(f.off).length || Object.keys(f.sets).length || Object.keys(f.ss).length) {
+          cuts[w] = cuts[w] || {};
+          cuts[w][day.name] = { off: f.off, sets: f.sets, ss: f.ss };
+        }
+      });
+      if (cuts[w] && !Object.keys(cuts[w]).length) { delete cuts[w]; }
+    }
+    return cuts;
+  }
+
+  // The plan for a number of days and a session length: the days (every candidate accessory in
+  // them, so a later change of length can bring one back) and the cuts that fit them to the time.
+  // Three days is the block's own template; two and four days are built from programme.layouts,
+  // each slot copied from the template (sets, reps, load, note) under the exercise's own id.
+  // Where a day needs supersets in any wave, its isolation work is ordered so good pairs sit together.
+  function buildPlan(programme, days, minutes) {
+    var tmpl = programme.days;
+    var find = function (name) {
+      for (var d = 0; d < tmpl.length; d++) {
+        var s = tmpl[d].slots.filter(function (x) { return nameKey(x.movement) === nameKey(name); })[0];
+        if (s) { return clone(s); }
+      }
+      return null;
+    };
+    var base;
+    if (days === 3 || !(programme.layouts || {})[days]) {
+      base = clone(tmpl);
+    } else {
+      base = programme.layouts[days].map(function (L) {
+        var slots = L.mains.map(function (name, i) {
+          var s = find(name) || { kind: 'main', movement: name, load: { kind: 'wave' } };
+          s.id = i === 0 ? 'main' : 'main' + (i + 1);
+          s.kind = 'main';
+          if (i > 0) { s.note = 'The second main lift of the day, with its own wave and AMRAP.'; } else { delete s.note; }
+          return s;
+        });
+        L.acc.forEach(function (name) {
+          var s = find(name);
+          if (!s) { return; }
+          s.id = (programme.layoutIds || {})[name] || s.id;
+          slots.push(s);
+        });
+        return { name: L.name, slots: slots };
+      });
+    }
+    if (minutes > 0) {
+      base.forEach(function (day) {
+        // Planned for the heaviest wave, so a pair the later weeks need is already together.
+        var heaviest = 0;
+        for (var w = 1; w <= (programme.weeks || 16); w += 4) { heaviest = Math.max(heaviest, mainSetsIn(w, programme.waveSlots)); }
+        var mainN = day.slots.filter(function (s) { return s.load && s.load.kind === 'wave'; }).map(function () { return heaviest; });
+        var acc = day.slots.filter(function (s) { return !(s.load && s.load.kind === 'wave'); });
+        if (minutesFor(programme.time, mainN, acc.map(function (s) { return { sets: s.sets || 1 }; })) <= minutes) { return; }
+        // Pull each isolation exercise's best partner up next to it (the first later one that pairs well).
+        var order = [], used = {};
+        acc.forEach(function (s, i) {
+          if (used[s.id]) { return; }
+          used[s.id] = true; order.push(s);
+          var r = roleOf(programme, s.movement);
+          if (r.compound) { return; }
+          var partner = acc.slice(i + 1).filter(function (x) {
+            var q = roleOf(programme, x.movement);
+            return !used[x.id] && !q.compound && goodPair(programme, r.kind, q.kind);
+          })[0];
+          if (partner) { used[partner.id] = true; order.push(partner); }
+        });
+        day.slots = day.slots.filter(function (s) { return s.load && s.load.kind === 'wave'; }).concat(order);
+      });
+    }
+    var pr = { days: base, weekOverrides: {}, weeks: programme.weeks, waveSlots: programme.waveSlots,
+      time: programme.time, roles: programme.roles, pairs: programme.pairs, groupKind: programme.groupKind, movements: programme.movements };
+    return { days: base, cuts: planCuts(pr, minutes, 1, 0, {}), layout: { days: days, minutes: minutes || 0 } };
   }
 
   function prescribeDay(programme, week, dayIndex, ctx) {
@@ -299,6 +502,7 @@
     resolveLoad: resolveLoad, loadLabel: loadLabel,
     prescribe: prescribe, prescribeDay: prescribeDay, slotsFor: slotsFor,
     nextTM: nextTM, REP_CAP_OVER_STANDARD: REP_CAP_OVER_STANDARD, estimate1RM: estimate1RM, progressingLifts: progressingLifts,
-    weeklyVolume: weeklyVolume, scaleSets: scaleSets, repTop: repTop, repsLabel: repsLabel
+    weeklyVolume: weeklyVolume, scaleSets: scaleSets, repTop: repTop, repsLabel: repsLabel,
+    roleOf: roleOf, minutesFor: minutesFor, dayMinutes: dayMinutes, fitDay: fitDay, planCuts: planCuts, buildPlan: buildPlan, mainSetsIn: mainSetsIn
   };
 });

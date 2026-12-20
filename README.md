@@ -4,7 +4,7 @@ A single-file, offline web app for running a 16-week strength block: four waves 
 
 **Open it:** https://gazgardner86.github.io/validus-training/ — then in Safari tap Share, Add to Home Screen.
 
-**Starting out:** set your training maxes on the start screen (run the built-in test week, or type a recent heavy set or a 1RM), then Start block. Accessory weights fill in from your first session.
+**Starting out:** choose 2, 3 or 4 days a week and how long a session can be (the preview shows each day and its time), set your training maxes on the start screen (run the built-in test week, or type a recent heavy set or a 1RM), then Start block. Accessory weights fill in from your first session.
 
 ## Development
 
