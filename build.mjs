@@ -37,7 +37,7 @@ const iconVersion = (file) => createHash('sha1').update(readFileSync(path.join(r
 
 const head = () => `
 <link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#0f1113">
+<meta name="theme-color" content="#1b211e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Validus">
@@ -94,8 +94,8 @@ await writeFile(path.join(root, 'docs', 'manifest.webmanifest'), JSON.stringify(
   start_url: './index.html',
   scope: './',
   display: 'standalone',
-  background_color: '#0f1113',
-  theme_color: '#0f1113',
+  background_color: '#1b211e',
+  theme_color: '#1b211e',
   icons: [
     { src: './icon-192.png', sizes: '192x192', type: 'image/png' },
     { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
