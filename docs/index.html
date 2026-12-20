@@ -356,12 +356,12 @@ details.info .row{margin-top:10px}
 </style>
 
 <link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#0f1113">
+<meta name="theme-color" content="#1b211e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Validus">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=93a0743d">
-<link rel="icon" href="./icon-192.png?v=0d5d8792">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2b2894c0">
+<link rel="icon" href="./icon-192.png?v=0fd21239">
 </head>
 <body>
 <header>
@@ -5481,28 +5481,33 @@ if ('serviceWorker' in navigator) {
      [data-action="log-set"]), so a change to that markup needs it checked.
      ============================================================ -->
 <style id="look-style">
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap');
 /* ---- theme: dark, rounded, no registration marks ---- */
 :root{
-  --bg:#0f1113;--surface:#181b1f;--surface-2:#20242a;--text:#eceef0;--muted:#9aa1aa;--faint:#6b727b;
-  --line:#2a2f36;--line-soft:#23272c;
-  --accent:#7fa8d1;--accent-strong:#b5d3f2;--accent-deep:#d6ebff;--accent-tint:#14202c;--accent-tint-2:#1e3247;
-  --accent-hover:#93b8de;--accent-press:#6b95bf;--on-accent:#0c1622;--danger:#e0806b;--mark:transparent;
+  --bg:#1b211e;--surface:#232a26;--surface-2:#2c3430;--text:#f0ede4;--muted:#a8ada3;--faint:#7c8279;
+  --line:#38413b;--line-soft:#2e3631;
+  --accent:#d7ff3f;--accent-strong:#c8bb9e;--accent-deep:#ecffa8;--accent-tint:#26301f;--accent-tint-2:#3b4a2a;
+  --accent-hover:#e2ff6e;--accent-press:#c2ea2c;--on-accent:#151a16;--danger:#f08a6a;--mark:transparent;
+  --stone:#c8bb9e;
+  --font-h:"Manrope",system-ui,sans-serif;--font-b:"Manrope",system-ui,sans-serif;--font-name:"Cinzel",Georgia,serif;
   --r-card:20px;--r-ctl:12px;
   color-scheme:dark;
 }
 /* light, chosen in Setup (Theme), or following the phone when it is set to "Match my phone" */
 :root[data-theme="light"]{
-  --bg:#f2f3f5;--surface:#ffffff;--surface-2:#eceef1;--text:#16181b;--muted:#5b616a;--faint:#8a9099;
-  --line:#dde0e5;--line-soft:#e9ebee;
-  --accent:#3f6890;--accent-strong:#2c4c6b;--accent-deep:#1d2d3d;--accent-tint:#eef4fb;--accent-tint-2:#d7e6f5;
-  --accent-hover:#4a76a0;--accent-press:#335878;--on-accent:#ffffff;--danger:#a3412f;
+  --bg:#f3f1ea;--surface:#fffdf8;--surface-2:#ebe7dc;--text:#1b211e;--muted:#5a6158;--faint:#8b9087;
+  --line:#dcd6c8;--line-soft:#e8e3d7;
+  --accent:#3d5a1e;--accent-strong:#2e4716;--accent-deep:#1b211e;--accent-tint:#eef3e2;--accent-tint-2:#dfe8c9;
+  --accent-hover:#4a6b25;--accent-press:#2e4716;--on-accent:#ffffff;--danger:#a3412f;
+  --stone:#7a6a48;
   color-scheme:light;
 }
 @media (prefers-color-scheme: light){:root[data-theme="auto"]{
-  --bg:#f2f3f5;--surface:#ffffff;--surface-2:#eceef1;--text:#16181b;--muted:#5b616a;--faint:#8a9099;
-  --line:#dde0e5;--line-soft:#e9ebee;
-  --accent:#3f6890;--accent-strong:#2c4c6b;--accent-deep:#1d2d3d;--accent-tint:#eef4fb;--accent-tint-2:#d7e6f5;
-  --accent-hover:#4a76a0;--accent-press:#335878;--on-accent:#ffffff;--danger:#a3412f;
+  --bg:#f3f1ea;--surface:#fffdf8;--surface-2:#ebe7dc;--text:#1b211e;--muted:#5a6158;--faint:#8b9087;
+  --line:#dcd6c8;--line-soft:#e8e3d7;
+  --accent:#3d5a1e;--accent-strong:#2e4716;--accent-deep:#1b211e;--accent-tint:#eef3e2;--accent-tint-2:#dfe8c9;
+  --accent-hover:#4a6b25;--accent-press:#2e4716;--on-accent:#ffffff;--danger:#a3412f;
+  --stone:#7a6a48;
   color-scheme:light;
 }}
 body{background:var(--bg);color:var(--text)}
@@ -5654,6 +5659,40 @@ body.jg-sheet{overflow:hidden}
 .jg-rir-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .jg-rir-row button{min-height:48px;font-size:16px;font-weight:600;background:transparent;border:1px solid var(--line)}
 .jg-rir-row button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+/* ---- Validus brand: Grove (moss ground, volt for the next tap, Cinzel name, Manrope everywhere else) ---- */
+body{font-family:var(--font-b)}
+header{align-items:center}
+header h1{font-family:var(--font-name);font-weight:700;font-size:17px;letter-spacing:.16em;color:var(--text);text-transform:uppercase;display:flex;align-items:center;gap:9px}
+header h1::before{content:"";width:22px;height:19px;flex:none;background:var(--accent);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='100 110 320 270'%3E%3Cpolyline points='128,240 218,348 390,138' fill='none' stroke='black' stroke-width='58' stroke-linecap='square'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='100 110 320 270'%3E%3Cpolyline points='128,240 218,348 390,138' fill='none' stroke='black' stroke-width='58' stroke-linecap='square'/%3E%3C/svg%3E") center/contain no-repeat}
+header h1 .look-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header .sub{display:none}
+h2,h3,.sess-title,.slot-name,.prog-head,.ed-title{text-transform:none;font-weight:800;letter-spacing:-.01em}
+.sess-title{font-size:32px;line-height:1.05}
+.slot-name{font-size:24px}
+.slot.main .slot-name{font-size:38px;line-height:1}
+.c-kg,.tm-val,.jg-next-v,.jg-reps button,.jg-key,.stepper input[type=number]{font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.jg-next-v{letter-spacing:-.03em}
+.sess-kicker,.jg-next-k,.ed-field>span,.jg-reps-k,.jg-rir>span{font-size:12px}
+.kindtag.main{background:transparent;border-color:transparent;color:var(--stone);padding-left:0;letter-spacing:.16em}
+.pill.accent{background:transparent;border:1px solid var(--stone);color:var(--stone)}
+.weekticks i.past,.weekticks i.now{background:var(--stone)}
+.setcell.done{background:var(--accent-tint-2);border-color:var(--accent-tint-2);color:var(--accent-strong)}
+.setcell.done .c-reps{color:var(--accent-strong)}
+.setcell.done.short{background:transparent;border:1.5px solid var(--stone);color:var(--stone)}
+.setcell.done.short .c-reps{color:var(--stone)}
+.setcell.amrap{border-color:var(--stone)}
+.tab{font-size:12px}
+.hint,.slot-meta,.lasttime{font-size:14px}
+.setcell.done,.setcell.done .c-reps{color:var(--accent)}
+.tab.active{color:var(--accent)}
+.toast{background:var(--surface-2);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.chip{color:var(--text);border-color:var(--line)}
+.seg button.on,.subnav button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+.bar{background:var(--stone);border-color:var(--stone)}
+.bar.future{background:transparent;border-color:var(--stone)}
 </style>
 
 <script id="look-script">
@@ -6136,13 +6175,17 @@ body.jg-sheet{overflow:hidden}
   var foot = document.querySelector('footer');
   if (foot && foot.firstChild && foot.firstChild.nodeType === 3) { foot.removeChild(foot.firstChild); }
 
+  // The header shows the name as the wordmark; "Training" stays for screen readers.
+  var h1 = document.querySelector('header h1');
+  if (h1 && h1.textContent === 'Validus Training') { h1.innerHTML = 'Validus<span class="look-sr"> Training</span>'; }
+
   // The browser bar follows the theme chosen in Setup (dark, light, or the phone's).
   function syncMeta() {
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) { return; }
     var t = document.documentElement.getAttribute('data-theme');
     var light = t === 'light' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
-    meta.setAttribute('content', light ? '#f2f3f5' : '#0f1113');
+    meta.setAttribute('content', light ? '#f3f1ea' : '#1b211e');
   }
   syncMeta();
   new MutationObserver(syncMeta).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
