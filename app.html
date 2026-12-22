@@ -1465,6 +1465,10 @@ details.info .row{margin-top:10px}
   }
 
   var memoryOnly = false;
+  // The saved text, when there is some and it could not be read. While it is set nothing is saved,
+  // so the copy on the phone stays exactly as it is until a backup is imported or a fresh start is
+  // chosen (it used to be overwritten by the next tap).
+  var unread = null;
   // Slot id whose Swap panel is open on Today. Not saved: it is a view state.
   var swapOpen = null;
   // Slot id whose Skip panel is open on Today. View state, like swapOpen.
@@ -1484,13 +1488,14 @@ details.info .row{margin-top:10px}
   if (loadedSaved) { save(); }
 
   function load() {
+    var raw = null;
     try {
-      var raw = localStorage.getItem(KEY);
+      raw = localStorage.getItem(KEY);
       // Marked only once the upgrade has worked: a failed load falls back to a fresh state, which
       // must never be written over the saved one.
       if (raw) { var up = upgrade(JSON.parse(raw)); loadedSaved = true; return up; }
       return defaultState();
-    } catch (e) { memoryOnly = true; }
+    } catch (e) { if (raw) { unread = raw; } else { memoryOnly = true; } }
     return defaultState();
   }
 
@@ -1672,6 +1677,7 @@ details.info .row{margin-top:10px}
 
 
   function save() {
+    if (unread !== null) { return; }
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { memoryOnly = true; }
   }
 
@@ -1970,6 +1976,10 @@ details.info .row{margin-top:10px}
     var views = { today: viewToday, block: viewBlock, setup: viewSetup, progress: viewProgress, library: viewLibrary };
     var app = document.getElementById('app');
     app.innerHTML =
+      (unread !== null ? '<div class="banner unread-banner">Your saved data could not be read. It is still on this phone, and nothing is being saved over it. ' +
+        'Save a copy, then import your last backup in Setup, or start fresh.' +
+        '<div class="row"><button type="button" class="small primary" data-action="unread-copy">Save a copy</button>' +
+        '<button type="button" class="small" data-action="unread-fresh">Start fresh</button></div></div>' : '') +
       (memoryOnly ? '<div class="banner">Browser storage unavailable — this tab only. Export from Setup.</div>' : '') +
       (undoState ? '<div class="banner undo-banner">' + (undoState.what === 'reset' ? 'Everything was reset.' : 'Your data was replaced by the imported file.') +
         ' What was here before is kept until you close the app.' +
@@ -2514,6 +2524,22 @@ details.info .row{margin-top:10px}
   // ---- session clock, sets done, keeping the screen on ----
   // Live while the session is going (a set logged in the last two hours), the session's length after.
   var clockTick = null;
+  // Minutes from a session's first logged set to its last, or null if there is no believable time: a
+  // set corrected days later used to stretch it to days.
+  function sessionSpan(l) {
+    if (!l || !l.startedAt || !l.lastAt) { return null; }
+    var m = (l.lastAt - l.startedAt) / 60000;
+    return m >= 0 && m <= 360 ? m : null;
+  }
+  // Whether a set logged now belongs to the session's own time: nothing logged in it yet, or the
+  // last set was under two hours ago. Filling in or fixing an old session is not training it.
+  function sessionOpen(l) {
+    if (!l) { return true; }
+    if (!l.lastAt) {
+      return !Object.keys(l.slots || {}).some(function (id) { return (l.slots[id].sets || []).some(function (x) { return x && x.reps; }); });
+    }
+    return sessionLive(l);
+  }
   function sessionLive(l) { return !!(l && l.startedAt && l.lastAt && Date.now() - l.lastAt < 2 * 3600000); }
   function hms(ms) {
     var t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
@@ -2530,9 +2556,9 @@ details.info .row{margin-top:10px}
     var clock = document.querySelector('#app .card.sess .sess-clock');
     var l = state.logs[logKey(state.cursor.week, state.cursor.day)];
     if (clock) {
-      if (l && l.startedAt && l.lastAt) {
+      if (sessionSpan(l) !== null) {
         clock.hidden = false;
-        clock.textContent = sessionLive(l) ? '⏱ ' + hms(Date.now() - l.startedAt) : Math.max(1, Math.round((l.lastAt - l.startedAt) / 60000)) + ' min';
+        clock.textContent = sessionLive(l) ? '⏱ ' + hms(Date.now() - l.startedAt) : Math.max(1, Math.round(sessionSpan(l))) + ' min';
       } else { clock.hidden = true; }
     }
     var live = !!clock && sessionLive(l);
@@ -2669,7 +2695,7 @@ details.info .row{margin-top:10px}
         if (last && last.amrap && got && got.reps) { st.amraps.push({ name: p.movement, kg: got.kg, reps: got.reps, std: last.reps }); }
       }
     });
-    if (log.startedAt && log.lastAt && log.lastAt > log.startedAt) { st.minutes = Math.max(1, Math.round((log.lastAt - log.startedAt) / 60000)); }
+    if (sessionSpan(log)) { st.minutes = Math.max(1, Math.round(sessionSpan(log))); }
     st.volume = Math.round(st.volume);
     return st;
   }
@@ -2850,6 +2876,12 @@ details.info .row{margin-top:10px}
       return;
     }
     var cell = card.querySelector('.setcell[data-i="' + i + '"]');
+    // Saving a set that was already logged, or filling in an old session, is a correction: it does
+    // not move the session's clock or start a rest.
+    var was = state.logs[logKey(state.cursor.week, state.cursor.day)];
+    var inSession = a === 'log-set' && ed.dataset.logged !== '1' && sessionOpen(was);
+    // Coming back to a session later the same day still wants its rests, but not the gap in its time.
+    var training = inSession || (a === 'log-set' && ed.dataset.logged !== '1' && !!was && !!was.lastAt && new Date(was.lastAt).toDateString() === new Date().toDateString());
     if (a === 'log-set') {
       if (reps.value === '') {
         // The AMRAP set exists to record what you actually got, and on a
@@ -2876,12 +2908,14 @@ details.info .row{margin-top:10px}
     persistSession();
     if (a === 'log-set') {
       // After the save: the session's log does not exist until its first set is read.
-      stampSet(); save(); paintSessPills();
+      if (inSession) { stampSet(); save(); }
+      paintSessPills();
       var recs = (paintPrs()[card.dataset.slot] || [])[Number(i)];
       if (recs) { toast('PR · ' + card.dataset.movement + ': ' + recs.map(function (x) { return x.text; }).join(' · '), 3500); }
       // Rest after every set but the session's last.
       // No rest between the two halves of a superset: straight on to the partner.
-      if (card.classList.contains('ss-a')) { stopRest(); }
+      if (!training) { /* a correction: any rest already running is left alone */ }
+      else if (card.classList.contains('ss-a')) { stopRest(); }
       else if (document.querySelector('#app .card.slot:not([data-skipped]) .setcell:not(.done)')) { startRest(card); } else { stopRest(); }
       syncWake();
     }
@@ -2979,10 +3013,37 @@ details.info .row{margin-top:10px}
     return null;
   }
 
+  // A slot whose exercise was changed in Block after sets were logged in it: the logged sets stay
+  // under the exercise they were done with (kept aside under slotId~n, as a swap on Today keeps
+  // them), instead of being shown, and then saved, as sets of the new one.
+  function keepLoggedNames(week, day) {
+    var log = state.logs[logKey(week, day)];
+    if (!log || !log.slots) { return; }
+    var moved = false;
+    E.slotsFor(programme(), week, day, { all: true }).forEach(function (sl) {
+      var e = log.slots[sl.id], n = 1;
+      if (e && (!e.movement || nameKey(e.movement) === nameKey(sl.movement))) { return; }
+      // Changed back again: its own sets come back with it.
+      var own = Object.keys(log.slots).filter(function (k) { return k.indexOf(sl.id + '~') === 0 && nameKey(log.slots[k].movement || '') === nameKey(sl.movement); })[0];
+      if (!e && !own) { return; }
+      var back = own ? log.slots[own] : null;
+      if (own) { delete log.slots[own]; }
+      if (e) {
+        while (log.slots[sl.id + '~' + n]) { n++; }
+        log.slots[sl.id + '~' + n] = e;
+        delete log.slots[sl.id];
+      }
+      if (back) { log.slots[sl.id] = back; }
+      moved = true;
+    });
+    if (moved) { save(); }
+  }
+
   function viewToday() {
     if (state.testWeek) { return viewTest(); }
     if (!started()) { return welcomeView(); }
     var week = state.cursor.week, day = state.cursor.day;
+    keepLoggedNames(week, day);
     var prescribed = E.prescribeDay(programme(), week, day, ctx());
     var done = state.logs[logKey(week, day)] && state.logs[logKey(week, day)].date;
     var endNote = week < P0.weeks ? ''
@@ -3799,6 +3860,21 @@ details.info .row{margin-top:10px}
   });
 
 
+  // Whether a later wave of this lift has been applied. The training max has moved on from this one
+  // then, so its row can only say so: applying it again would take the max back to an old number.
+  function laterApplied(slot, name) {
+    for (var s = Number(slot) + 1; s < P0.waveSlots.length; s++) { if (state.trackerBase[s + '|' + name] !== undefined) { return true; } }
+    return false;
+  }
+  function applyCellHtml(k, nt, base, reps) {
+    var bar = k.indexOf('|'), slot = Number(k.slice(0, bar)), name = k.slice(bar + 1);
+    var lift = E.tracked(name, state.lifts), was = state.trackerBase[k] !== undefined;
+    if (laterApplied(slot, name)) { return was ? '<span class="hint">applied ✓</span>' : nt === null ? '' : '<span class="hint">a later wave is applied</span>'; }
+    if (nt === null) { return ''; }
+    if (was && lift.tm === nt) { return '<span class="hint">applied ✓</span>'; }
+    return '<button type="button" class="small" data-action="apply-tm" data-lift="' + esc(name) + '" data-tm="' + nt + '" data-k="' + esc(k) + '" data-base="' + base + '" data-reps="' + reps + '">Apply</button>';
+  }
+
   function viewProgress() {
     var pr = programme();
     var lifts = E.progressingLifts(pr);
@@ -3819,14 +3895,12 @@ details.info .row{margin-top:10px}
         // not the current TM — otherwise a second Apply compounds.
         var base = state.trackerBase[k] === undefined ? lift.tm : state.trackerBase[k];
         var nt = E.nextTM(base, reps === undefined ? null : reps, std, lift.inc);
-        var applied = nt !== null && state.trackerBase[k] !== undefined && lift.tm === nt;
         rows += '<tr><td>Wk ' + (slot * 4 + 1) + '–' + (slot * 4 + 4) + '</td><td>' + wave + '</td><td>' + esc(name) + '</td>' +
           '<td>' + fmt(base) + '</td><td>' + std + '</td>' +
           '<td><input type="number" min="0" step="1" class="tr-reps" data-k="' + esc(k) + '" value="' + (reps === undefined || reps === null ? '' : reps) + '">' +
           (fromLog ? '<div class="hint sm">from your week ' + (slot * 4 + 3) + ' log</div>' : '') + '</td>' +
           '<td>' + fmt(lift.inc) + '</td><td class="new-tm"><b>' + (nt === null ? '–' : fmt(nt)) + '</b></td>' +
-          '<td class="apply-cell">' + (applied ? '<span class="hint">applied ✓</span>'
-            : (nt === null ? '' : '<button type="button" class="small" data-action="apply-tm" data-lift="' + esc(name) + '" data-tm="' + nt + '" data-k="' + esc(k) + '" data-base="' + base + '" data-reps="' + reps + '">Apply</button>')) + '</td></tr>';
+          '<td class="apply-cell">' + applyCellHtml(k, nt, base, reps) + '</td></tr>';
       });
     });
 
@@ -4396,6 +4470,9 @@ details.info .row{margin-top:10px}
     // The new block is built for the days and session length on the start card. Swaps and a
     // reordered day carry over only when the number of days is the same: on another layout the
     // days hold other exercises.
+    var pick = pickedPlan();
+    state.settings.days = pick.days; state.settings.minutes = pick.minutes;
+    delete state.nextPlan;
     var built = E.buildPlan(P0, state.settings.days, state.settings.minutes);
     var tpl = { days: built.days, weekOverrides: {} };
     var oldPr = programme({ plan: true });
@@ -4619,8 +4696,20 @@ details.info .row{margin-top:10px}
     return '<p class="hint">' + esc(note) + '</p>' + html;
   }
 
+  // The days and length chosen on the start card. While a block is running they are kept apart
+  // (state.nextPlan) until the next one starts: the running block's own are in settings.
+  function pickedPlan() {
+    var n = started() && state.nextPlan ? state.nextPlan : state.settings;
+    var days = n.days || 3;
+    return { days: days, minutes: fitLength(days, n.minutes) };
+  }
+  function pickPlan(days, minutes) {
+    var v = { days: days, minutes: fitLength(days, minutes) };
+    if (started()) { state.nextPlan = v; } else { state.settings.days = v.days; state.settings.minutes = v.minutes; }
+    save(); paintPlanPick();
+  }
   function planPickHtml() {
-    var days = state.settings.days || 3, mins = fitLength(days, state.settings.minutes);
+    var pick = pickedPlan(), days = pick.days, mins = pick.minutes;
     var segBtn = function (action, val, label, on, extra) {
       return '<button type="button" data-action="' + action + '" data-v="' + val + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + label + (extra || '') + '</button>';
     };
@@ -4661,7 +4750,7 @@ details.info .row{margin-top:10px}
     var out = [];
     Object.keys(state.logs || {}).forEach(function (k) {
       var l = state.logs[k];
-      if (l && l.startedAt && l.lastAt && l.lastAt > l.startedAt) { out.push({ at: l.lastAt, min: (l.lastAt - l.startedAt) / 60000 }); }
+      if (sessionSpan(l)) { out.push({ at: l.lastAt, min: sessionSpan(l) }); }
     });
     out.sort(function (a, b) { return b.at - a.at; });
     out = out.slice(0, n || 3);
@@ -5122,7 +5211,9 @@ details.info .row{margin-top:10px}
     var changed = 0;
     for (var w = week; w <= P0.weeks; w++) {
       if (scope === 'today' && w !== week) { break; }
-      var sl = E.slotsFor(programme(), w, day).filter(function (x) { return x.id === slotId; })[0];
+      // Weeks where the session length leaves the exercise out are included, or it would come back
+      // there when the length changes, and be lost at the start of the next block.
+      var sl = E.slotsFor(programme(), w, day, { all: true }).filter(function (x) { return x.id === slotId; })[0];
       // "From now on" replaces this exercise, not whatever a later week has
       // deliberately put in the slot.
       if (sl && sl.movement === oldMovement) { setOverride(w, dayName, slotId, JSON.parse(JSON.stringify(patch))); changed++; }
@@ -5284,11 +5375,15 @@ details.info .row{margin-top:10px}
   // movement — a week reassigned to another exercise keeps its own number.
   // A percentage only replaces a percentage; a weight also fills in weeks
   // left at "your call", but never overwrites a percentage of a max.
-  function writeForward(week, day, p, kind, value) {
+  // A week already holding more keeps it: that number came from a later session, or was typed in
+  // Block, and saving an old session must not take it back. onlyBlank fills weeks with no number yet.
+  function writeForward(week, day, p, kind, value, onlyBlank) {
     var dayName = state.programme.days[day].name;
     for (var w = week + 1; w <= P0.weeks; w++) {
-      var fs = E.slotsFor(programme(), w, day).filter(function (x) { return x.id === p.id; })[0];
+      var fs = E.slotsFor(programme(), w, day, { all: true }).filter(function (x) { return x.id === p.id; })[0];
       if (!fs || nameKey(fs.movement) !== nameKey(p.movement) || !fs.load) { continue; }
+      var has = fs.load.kind === kind ? loadValue(fs.load) : null;
+      if (has !== null && has !== undefined && (onlyBlank || has > value)) { continue; }
       if (kind === 'pctTM' ? fs.load.kind === 'pctTM' : (fs.load.kind !== 'pctTM' && fs.load.kind !== 'wave')) {
         setOverride(w, dayName, p.id, { load: loadWith(kind, p.slot.load.lift || p.movement, value) });
       }
@@ -5304,11 +5399,20 @@ details.info .row{margin-top:10px}
     if (!b || b.kind === 'open') { return; }
     var dayName = state.programme.days[day].name;
     for (var w = week + 1; w <= P0.weeks; w++) {
-      var fs = E.slotsFor(programme(), w, day).filter(function (x) { return x.id === p.id; })[0];
+      var fs = E.slotsFor(programme(), w, day, { all: true }).filter(function (x) { return x.id === p.id; })[0];
       if (fs && nameKey(fs.movement) === nameKey(p.movement) && fs.load && fs.load.kind === b.kind && loadValue(fs.load) === b.to) {
         setOverride(w, dayName, p.id, { load: loadWith(b.kind, b.lift, b.from) });
       }
     }
+  }
+
+  // Writes an earned increase forward, once. Re-saving the same session finds it already written and
+  // touches nothing; a corrected one takes its old number back first.
+  function rewriteBump(week, day, p, entry, kind, value) {
+    var b = entry.bump;
+    if (b && b.kind === kind && b.to === value) { return; }
+    if (b) { undoBump(week, day, p, entry); }
+    writeForward(week, day, p, kind, value);
   }
 
   // Whether a logged slot earned its bump. Every prescribed set must be done
@@ -5379,7 +5483,7 @@ details.info .row{margin-top:10px}
         if (had !== null && had !== gets) { undoBump(week, day, p, entry); }
         if (gets !== null && had !== gets) {
           var rose = gets > lifted;
-          writeForward(week, day, p, 'weight', gets);
+          writeForward(week, day, p, 'weight', gets, true);
           entry.bump = { kind: 'weight', from: null, to: gets, inc: rose ? inc : 0, baseline: !rose };
           if (rose) { bumped.push(p.movement + ' → ' + fmt(gets) + U() + reset0(p)); }
         }
@@ -5407,7 +5511,7 @@ details.info .row{margin-top:10px}
         if (nextKg <= cur) { nextKg = cur + rounding; }
         var nextPct = Math.round(nextKg / basis.tm * 10000) / 10000;
         if (nextPct > MAX_SUPPORT_PCT) { return; }
-        writeForward(week, day, p, 'pctTM', nextPct);
+        rewriteBump(week, day, p, entry, 'pctTM', nextPct);
         entry.bump = { kind: 'pctTM', lift: p.slot.load.lift || p.movement, from: p.slot.load.pct, to: nextPct, inc: nextKg - cur };
         bumped.push(p.movement + ' → ' + fmt(nextKg) + U() + ' (' + fmt(nextPct * 100) + '% TM)' + reset);
       } else if (kind === 'weight' || kind === 'bodyweight') {
@@ -5421,7 +5525,7 @@ details.info .row{margin-top:10px}
           if (didVal > base) { base = didVal; }
         }
         var next = Math.round((base + inc) * 100) / 100;
-        writeForward(week, day, p, kind, next);
+        rewriteBump(week, day, p, entry, kind, next);
         entry.bump = { kind: kind, from: plan, to: next, inc: inc };
         bumped.push(p.movement + ' → ' + fmt(next) + (kind === 'weight' ? U() : ' added') + reset);
       } else {
@@ -5450,7 +5554,8 @@ details.info .row{margin-top:10px}
   function download(blob, name) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
-    URL.revokeObjectURL(a.href);
+    // Not at once: Safari may still be opening it.
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
   }
 
   function exportCSV() {
@@ -5555,7 +5660,7 @@ details.info .row{margin-top:10px}
       state.testWeek.day = Math.max(0, (state.testWeek.day || 0) + (a === 'tw-next' ? 1 : -1)); save(); render();
     } else if (a === 'tw-done') {
       state.ui.tab = 'setup'; save(); render();
-      toast('Test logged — check the starting maxes, then start cycle ' + ((state.cycle || 1) + 1));
+      toast('Test logged — check the starting maxes, then start ' + (started() ? 'cycle ' + ((state.cycle || 1) + 1) : 'your block'));
     } else if (a === 'tw-back') {
       state.ui.tab = 'today'; save(); render();
     } else if (a === 'tw-cancel') {
@@ -5565,12 +5670,9 @@ details.info .row{margin-top:10px}
     } else if (a === 'upload-results') {
       document.getElementById('results-file').click();
     } else if (a === 'plan-days') {
-      state.settings.days = Number(btn.dataset.v);
-      state.settings.minutes = fitLength(state.settings.days, state.settings.minutes);
-      save(); paintPlanPick();
+      pickPlan(Number(btn.dataset.v), pickedPlan().minutes);
     } else if (a === 'plan-min') {
-      state.settings.minutes = Number(btn.dataset.v);
-      save(); paintPlanPick();
+      pickPlan(pickedPlan().days, Number(btn.dataset.v));
     } else if (a === 'set-length') {
       var nm = Number(btn.dataset.v);
       if (nm === (state.settings.minutes || 0)) { return; }
@@ -5640,7 +5742,7 @@ details.info .row{margin-top:10px}
       delete state.restTimer; if (wakeLock) { try { wakeLock.release(); } catch (e) { /* gone */ } wakeLock = null; }
       save(); advance(); save(); render();
       if (hadSets) { showSummary(doneWk, doneDay); }
-      toast(saveMessage(bumped2, noRir2, 'Next session'), noRir2.length ? 5000 : 0);
+      toast(saveMessage(bumped2, noRir2, doneWk === P0.weeks && doneDay === state.programme.days.length - 1 ? 'Block finished' : 'Next session'), noRir2.length ? 5000 : 0);
     } else if (a === 'skip-back') {
       readSession(); swapOpen = null; skipOpen = null; moveOpen = null; save(); retreat(); save(); render();
     } else if (a === 'block-day') {
@@ -5651,15 +5753,38 @@ details.info .row{margin-top:10px}
       readSlotEdits();
       var week = state.ui.blockWeek, dayName = state.programme.days[state.ui.blockDay].name;
       var src = ((state.programme.weekOverrides[week] || {})[dayName] || {}).slots || {};
-      for (var w = 1; w <= P0.weeks; w++) {
-        Object.keys(src).forEach(function (id) {
+      // Sessions already trained keep the plan they were done on, and an exercise trained in this
+      // week or later keeps its weights where it has moved on: the number in an old week is behind.
+      var bd = state.ui.blockDay, keptKg = false;
+      var viewed = {};
+      E.slotsFor(programme(), week, bd, { all: true }).forEach(function (x) { viewed[x.id] = x; });
+      var trained = function (wk, id) {
+        var e = ((state.logs[logKey(wk, bd)] || {}).slots || {})[id];
+        return !!(e && viewed[id] && nameKey(e.movement) === nameKey(viewed[id].movement) && (e.sets || []).some(function (x) { return x && x.reps; }));
+      };
+      Object.keys(src).forEach(function (id) {
+        var sl = viewed[id], later = false;
+        if (!sl) { return; }
+        for (var q = week + 1; q <= P0.weeks; q++) { if (trained(q, id)) { later = true; } }
+        // This week's own session has already raised the weeks after it, and the number here is unchanged.
+        var ent = ((state.logs[logKey(week, bd)] || {}).slots || {})[id];
+        if (trained(week, id) && ent.bump && ent.bump.from === loadValue(sl.load)) { later = true; }
+        for (var w = 1; w <= P0.weeks; w++) {
+          if (w !== week && state.logs[logKey(w, bd)] && state.logs[logKey(w, bd)].date) { continue; }
           var patch = JSON.parse(JSON.stringify(src[id]));
           // set counts stay per-week so the phase rules keep their shape
           delete patch.sets;
+          if (later && w !== week && patch.load) {
+            var there = E.slotsFor(programme(), w, bd, { all: true }).filter(function (x) { return x.id === id; })[0];
+            if (there && nameKey(there.movement) === nameKey(sl.movement) && there.load && there.load.kind === patch.load.kind && loadValue(there.load) !== loadValue(patch.load)) {
+              delete patch.load; keptKg = true;
+            }
+          }
           setOverride(w, dayName, id, patch);
-        });
-      }
-      save(); render(); toast('Applied to all ' + P0.weeks + ' weeks (set counts kept)');
+        }
+      });
+      save(); render();
+      toast('Applied to all ' + P0.weeks + ' weeks (set counts kept)' + (keptKg ? '. Weights you have since moved past are kept.' : ''), keptKg ? 5000 : 0);
     } else if (a === 'jump-here') {
       state.cursor = { week: state.ui.blockWeek, day: state.ui.blockDay };
       state.ui.tab = 'today'; save(); render();
@@ -5771,6 +5896,12 @@ details.info .row{margin-top:10px}
       exportCSV();
     } else if (a === 'import') {
       document.getElementById('import-file').click();
+    } else if (a === 'unread-copy') {
+      if (unread !== null) { download(new Blob([unread], { type: 'application/json' }), 'unreadable-data-' + new Date().toISOString().slice(0, 10) + '.json'); }
+    } else if (a === 'unread-fresh' || (a === 'reset' && unread !== null)) {
+      if (!confirm('Start fresh? This replaces the data that could not be read. Save a copy first if you have not.')) { return; }
+      unread = null; draftStore = {}; shownSession = null;
+      state = defaultState(); save(); render();
     } else if (a === 'reset') {
       var had = hasData(state);
       if (!confirm('Reset wipes every logged session, finished cycles and your settings on this phone.' +
@@ -5803,9 +5934,7 @@ details.info .row{margin-top:10px}
     var nt = E.nextTM(base, v, E.standardReps(wave), lift.inc);
     var row = el.closest('tr');
     row.querySelector('.new-tm').innerHTML = '<b>' + (nt === null ? '–' : fmt(nt)) + '</b>';
-    row.querySelector('.apply-cell').innerHTML = nt === null ? ''
-      : (state.trackerBase[k] !== undefined && lift.tm === nt ? '<span class="hint">applied ✓</span>'
-        : '<button type="button" class="small" data-action="apply-tm" data-lift="' + esc(name) + '" data-tm="' + nt + '" data-k="' + esc(k) + '" data-base="' + base + '" data-reps="' + v + '">Apply</button>');
+    row.querySelector('.apply-cell').innerHTML = applyCellHtml(k, nt, base, v);
   }
 
   // iOS Safari: when the keyboard closes, the page can be left offset, so the fixed tab bar sits
@@ -6017,7 +6146,7 @@ details.info .row{margin-top:10px}
             var incoming = upgrade(parsed);
             if (hasData(state)) { undoState = { what: 'import', state: state }; }
             draftStore = {}; shownSession = null;
-            state = incoming; save(); render(); toast('Imported');
+            unread = null; state = incoming; save(); render(); toast('Imported');
           } catch (err) { toast('Import failed'); }
         };
         reader.readAsText(f);
