@@ -47,8 +47,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--o
 button.primary:hover{background:var(--accent-hover)}button.primary:active{background:var(--accent-press)}
 button.danger{color:var(--danger);border-color:var(--danger)}
 button.small{padding:4px 10px;font-size:12px;min-height:32px}
-input[type=number],input[type=text],select{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:0;padding:7px 9px;min-height:40px;font-size:15px;font-family:inherit}
-input[type=number]:hover,input[type=text]:hover,select:hover{border-color:color-mix(in srgb,var(--text) 45%,transparent)}
+input[type=number],input[type=text],input[type=search],select{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:0;padding:7px 9px;min-height:40px;font-size:15px;font-family:inherit}
+input[type=number]:hover,input[type=text]:hover,input[type=search]:hover,select:hover{border-color:color-mix(in srgb,var(--text) 45%,transparent)}
 input:focus-visible,select:focus-visible{border-color:var(--accent);outline-offset:0}
 select option{background:var(--bg);color:var(--text)}
 input[type=number]{width:84px}
@@ -357,17 +357,62 @@ label.check{display:flex;align-items:center;gap:6px}
 .skip-note{font-size:13px;font-weight:600;margin:8px 0}
 details.info .row{margin-top:10px}
 .logged-note{margin:0 0 12px}
-.libtable thead{display:none}
-.libtable,.libtable tbody,.libtable tr{display:block}
-.libtable tr{padding:10px 0;border-bottom:1px solid var(--line-soft)}
-.libtable td{display:block;border:0;padding:2px 0}
-.libtable td.lib-step,.libtable td.lib-type{display:inline-block;vertical-align:top;width:calc(50% - 6px)}
-.libtable td.lib-step{margin-right:8px}
-.libtable input,.libtable select{width:100%}
-.libtable td.lib-reps{margin:4px 0 6px}
+.lib-top input[type=search]{width:100%;min-height:48px;font-size:16px;-webkit-appearance:none;appearance:none}
+.lib-count{margin:8px 0 0}
+.lib-help{margin-top:6px}.lib-help summary{cursor:pointer;color:var(--muted);font-size:14px;min-height:32px}
+.lib-item{border-top:1px solid var(--line-soft)}
+.lib-item[hidden],.lib-group[hidden],.lib-body[hidden],.subnav[hidden]{display:none}
+.lib-head{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;min-height:52px;padding:8px 22px 8px 0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;text-transform:none;letter-spacing:0;position:relative}
+.lib-head::after{content:'▾';position:absolute;right:2px;top:50%;margin-top:-.7em;color:var(--muted)}
+.lib-head[aria-expanded="true"]::after{content:'▴'}
+.lib-name{font-weight:600;font-size:16px}
+.lib-meta{margin:0}
+.lib-body{padding:0 0 14px}
+.lib-body input,.lib-body select{width:100%}
+.lib-reps{margin:6px 0 10px}
+.lib-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lib-reps-row{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:6px;align-items:center}
 .lib-reps-row span{color:var(--muted);font-size:12px}
 .lib-lbl{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:500;margin-bottom:2px}
+/* set-up, one step at a time */
+.wiz-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 12px}
+.wiz-bar i{height:4px;border-radius:2px;background:var(--line)}
+.wiz-bar i.on{background:var(--accent)}
+.wiz-bw{display:block;margin-top:16px}
+.wiz-bw input{width:100%;min-height:52px;font-size:20px}
+.wiz-msg{margin:14px 0 0;font-weight:600;color:var(--danger,#a3412f)}
+.wiz-msg[hidden]{display:none}
+.wiz-nav{display:flex;gap:10px;margin-top:18px}
+.wiz-nav button{min-height:52px;padding:0 20px}
+.wiz-nav .primary{flex:1}
+.wiz-import{text-align:center}
+/* readiness, closed */
+.card.ready-closed{padding:0}
+.ready-open{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;text-transform:none;letter-spacing:0}
+.ready-open .hint{margin:0 0 0 auto}
+/* a new training max, on Today and in the summary */
+.tm-due{display:flex;align-items:center;gap:12px}
+.tm-due>div{flex:1;min-width:0}
+.sum-card .tm-due .primary,.tm-due .primary{width:auto;margin:0;min-height:44px;padding:0 18px;flex:none}
+.sum-tm[hidden]{display:none}
+/* the ledger on a phone: a block per lift, so Apply is on the screen (the nine columns ran off it) */
+@media (max-width:620px){
+.ledger thead{display:none}
+.ledger,.ledger tbody{display:block}
+.ledger tr{display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr;gap:4px 10px;align-items:start;padding:12px 0;border-top:1px solid var(--line-soft)}
+.ledger td{display:block;padding:0;border:0}
+.ledger td:nth-child(3){order:1;grid-column:span 2;font-weight:600;font-size:16px}
+.ledger td:nth-child(2){order:2;text-align:right;color:var(--muted)}
+.ledger td:nth-child(1){order:3;text-align:right;color:var(--muted);white-space:nowrap}
+.ledger td:nth-child(4){order:4}.ledger td:nth-child(5){order:5}.ledger td:nth-child(6){order:6}.ledger td:nth-child(8){order:7}
+.ledger td:nth-child(7){display:none}
+.ledger td:nth-child(9){order:8;grid-column:1/-1}
+.ledger td:nth-child(9):empty{display:none}
+.ledger td:nth-child(9) button{width:100%;min-height:44px}
+.ledger td:nth-child(4)::before,.ledger td:nth-child(5)::before,.ledger td:nth-child(6)::before,.ledger td:nth-child(8)::before{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.ledger td:nth-child(4)::before{content:'TM'}.ledger td:nth-child(5)::before{content:'Standard'}.ledger td:nth-child(6)::before{content:'AMRAP reps'}.ledger td:nth-child(8)::before{content:'New TM'}
+.ledger .tr-reps{width:100%}
+}
 </style>
 </head>
 <body>
@@ -1207,7 +1252,7 @@ details.info .row{margin-top:10px}
       name: 'Day 2',
       slots: [
         { id: 'main', kind: 'main', movement: 'Bench press', load: wave() },
-        { id: 'support', kind: 'support', movement: 'Chest-supported row', load: kgs(60), sets: 4, reps: 8, repsTop: 10, rir: 2,
+        { id: 'support', kind: 'support', movement: 'Chest-supported row', load: kgs(null), sets: 4, reps: 8, repsTop: 10, rir: 2,
           note: 'A pull in the main work, on fresh tissue, with no load on the lower back. It goes up when all four sets reach 10.' },
         // The machine in place of the cable fly and the rear delt machine in place
         // of the face pull: the two substitutions that were made in practice, and
@@ -1376,6 +1421,13 @@ details.info .row{margin-top:10px}
         cable: 1.13,
         belt: 1.25,
         kettlebell: 4
+      },
+      // The same, for someone who picks pounds in the set-up: 2.5 lb plates each side, 5 lb between
+      // dumbbells, 2.5 lb stack add-ons. The increments per rep are the method's in pounds.
+      lb: {
+        rounding: 5,
+        lifts: [{ name: 'Squat', inc: 5 }, { name: 'Bench press', inc: 2.5 }, { name: 'Deadlift', inc: 5 }, { name: 'Overhead press', inc: 2.5 }],
+        increments: { barbell: 5, dumbbell: 5, machine: 2.5, cable: 2.5, belt: 2.5, kettlebell: 10 }
       },
       bodyweight: 80,
       maintenance: 2500,
@@ -2014,6 +2066,7 @@ details.info .row{margin-top:10px}
     });
     paintStorage();
     paintSubnav();
+    filterLibrary();
     paintPrs();
     paintRest();
     paintSessPills();
@@ -2067,7 +2120,7 @@ details.info .row{margin-top:10px}
     var note = {
       Accumulation: 'Last main set: push past the prescribed reps, but stop at RIR 2–3. Not a true AMRAP.',
       Intensification: 'Last main set: push past the prescribed reps, but stop at RIR 1–2.',
-      Realization: 'Last main set is an AMRAP against a standard of ' + E.standardReps(wave) + ', RIR 0. Those reps set your next training max — log them here and Progress picks them up.',
+      Realization: 'Last main set is an AMRAP against a standard of ' + E.standardReps(wave) + ', RIR 0. Those reps set your next training max — log them here and apply it when you finish.',
       Deload: 'Main work as written, everything else cut right back. Leave fresh.'
     }[phase];
     return '<div class="card sess">' +
@@ -2724,6 +2777,7 @@ details.info .row{margin-top:10px}
       (st.amraps.length ? '<h3>Last sets</h3><ul class="sum-list">' + st.amraps.map(function (a) {
         return '<li><b>' + esc(a.name) + '</b> ' + fmt(a.kg) + ' × ' + a.reps + (a.reps > a.std ? ' · ' + (a.reps - a.std) + ' over the standard' : a.reps < a.std ? ' · ' + (a.std - a.reps) + ' under the standard' : ' · on the standard') + '</li>';
       }).join('') + '</ul>' : '') +
+      summaryTmHtml(week, day) +
       '<h3>Personal records</h3>' + (st.prs.length ? '<ul class="sum-list">' + st.prs.map(function (p) {
         return '<li><span class="c-pr">PR</span> <b>' + esc(p.name) + '</b> ' + esc(p.text) + '</li>';
       }).join('') + '</ul>' : '<p class="hint">None this time.</p>') +
@@ -3040,7 +3094,8 @@ details.info .row{margin-top:10px}
   }
 
   function viewToday() {
-    if (state.testWeek) { return viewTest(); }
+    // A test week before the first block steps aside while its results are looked over in the set-up.
+    if (state.testWeek && (started() || !state.testWeek.aside)) { return viewTest(); }
     if (!started()) { return welcomeView(); }
     var week = state.cursor.week, day = state.cursor.day;
     keepLoggedNames(week, day);
@@ -3049,7 +3104,7 @@ details.info .row{margin-top:10px}
     var endNote = week < P0.weeks ? ''
       : '<div class="card"><p class="hint" style="margin:0">Last week of cycle ' + (state.cycle || 1) + '. When the deload is done, start the next cycle from Setup.</p>' +
         '<div class="row"><button type="button" class="small" data-action="tab" data-tab="setup">Go to Setup</button></div></div>';
-    return sessionHeader(week, day) + readinessCard(week, day) + endNote +
+    return sessionHeader(week, day) + tmDueCard(week, day) + readinessCard(week, day) + endNote +
       prescribed.map(function (p, i) {
         var html = renderSlot(p, week, day, i);
         var startsPair = function (q) { return q && ((q.slot && q.slot.ss) || /superset with/i.test(q.note || (q.slot && q.slot.note) || '')); };
@@ -3089,6 +3144,33 @@ details.info .row{margin-top:10px}
         E.waveFor(w, P0.waveSlots) + ' · ' + E.phaseFor(w) + mark + '</option>';
     }
     return opts;
+  }
+
+  // A slot in a few words: "3 × 8–12 · 60 kg".
+  function slotLoadText(s, week) {
+    if (s.load.kind === 'wave') { return E.waveFor(week, P0.waveSlots) + ' wave'; }
+    return s.sets + ' × ' + E.repsLabel(s.reps, E.repTop(s)) + ' · ' +
+      (s.load.kind === 'weight' ? (s.load.kg === null || s.load.kg === undefined ? 'weight not set' : fmt(s.load.kg) + ' ' + U())
+        : s.load.kind === 'pctTM' ? Math.round(s.load.pct * 1000) / 10 + '% of ' + (s.load.lift || s.movement)
+        : s.load.kind === 'bodyweight' ? (s.load.added ? '+' + fmt(s.load.added) + ' ' + U() : 'bodyweight')
+        : 'your call');
+  }
+  function blockVolumeHtml(pr, week) {
+    var vol = E.weeklyVolume(pr, week, ctx());
+    return Object.keys(vol).sort().map(function (g) { return pretty(g) + ' ' + vol[g]; }).join(' · ') +
+      ' &nbsp;—&nbsp; <b>' + Object.keys(vol).reduce(function (t, g) { return t + vol[g]; }, 0) + ' sets</b>';
+  }
+  // Saves one card's boxes and repaints its summary in place: a re-render would take the focus out
+  // of the box just tapped, or the button being tapped.
+  function saveSlotCard(card) {
+    readSlotEdits(card); save();
+    var week = state.ui.blockWeek, day = state.ui.blockDay, pr = programme({ plan: true });
+    var sl = E.slotsFor(pr, week, day, { all: true }).filter(function (x) { return x.id === card.dataset.slot; })[0];
+    var meta = card.querySelector('.sum-load');
+    if (sl && meta) { meta.textContent = slotLoadText(sl, week); }
+    var vol = document.querySelector('#app .block-vol');
+    if (vol) { vol.innerHTML = blockVolumeHtml(pr, week); }
+    toast('Week ' + week + ' saved');
   }
 
   function viewBlock() {
@@ -3152,16 +3234,11 @@ details.info .row{margin-top:10px}
       }
 
       var open = !!blockOpen[day + '|' + s.id];
-      var loadTxt = isMain ? E.waveFor(week, P0.waveSlots) + ' wave'
-        : (s.sets + ' × ' + E.repsLabel(s.reps, E.repTop(s)) + ' · ' +
-          (s.load.kind === 'weight' ? (s.load.kg === null || s.load.kg === undefined ? 'weight not set' : fmt(s.load.kg) + ' ' + U())
-            : s.load.kind === 'pctTM' ? Math.round(s.load.pct * 1000) / 10 + '% of ' + (s.load.lift || s.movement)
-            : s.load.kind === 'bodyweight' ? (s.load.added ? '+' + fmt(s.load.added) + ' ' + U() : 'bodyweight')
-            : 'your call'));
+      var loadTxt = slotLoadText(s, week);
       return '<div class="card slotedit" data-slot="' + esc(s.id) + '">' +
         '<div class="slot-sum"><button type="button" class="sum-main" data-action="block-toggle" data-slot="' + esc(s.id) + '" aria-expanded="' + open + '">' +
         '<span class="sum-name">' + esc(s.movement) + '</span>' +
-        '<span class="sum-meta">' + (s.tag ? '<span class="kindtag ' + s.kind + '">' + esc(s.tag) + '</span> ' : '') + esc(loadTxt) + '</span></button>' +
+        '<span class="sum-meta">' + (s.tag ? '<span class="kindtag ' + s.kind + '">' + esc(s.tag) + '</span> ' : '') + '<span class="sum-load">' + esc(loadTxt) + '</span></span></button>' +
         (isMain ? '' : '<span class="sum-move"><button type="button" class="small move-btn" data-action="block-move" data-dir="-1" data-slot="' + esc(s.id) + '" aria-label="Move up"' + (canMoveSlot(day, s.id, -1, week) ? '' : ' disabled') + '>▲</button>' +
           '<button type="button" class="small move-btn" data-action="block-move" data-dir="1" data-slot="' + esc(s.id) + '" aria-label="Move down"' + (canMoveSlot(day, s.id, 1, week) ? '' : ' disabled') + '>▼</button></span>') +
         '</div>' +
@@ -3170,26 +3247,25 @@ details.info .row{margin-top:10px}
         '<div class="row wrap">' + loadCtl + '</div></div></div>';
     }).join('');
 
-    var vol = E.weeklyVolume(pr, week, ctx());
+    var bl = state.logs[logKey(week, day)], trained = bl && bl.date;
+    var here = week === state.cursor.week && day === state.cursor.day;
     return '<div class="card weekbar">' +
       '<select id="block-week">' + opts + '</select>' +
       pr.days.map(function (d, i) {
         var dlog = state.logs[logKey(week, i)];
         return '<button type="button" class="daytab' + (i === day ? ' active' : '') + '" data-action="block-day" data-day="' + i + '">' + esc(d.name) + (dlog && dlog.date ? ' ✓' : '') + '</button>';
       }).join('') + '</div>' +
-      '<p class="hint">Edits apply to <b>this week only</b> unless you push them to the whole ' + 'block.' +
-      ' The main lift\'s sets and percentages always come from the wave table.' + '</p>' +
+      '<p class="hint block-state">' + (trained ? '<b>You have trained this session.</b> Changes here alter the plan it shows, not the sets you logged.'
+        : here ? '<b>This is your next session.</b>' : 'A session to come.') +
+      ' Changes save as you make them, for <b>this week only</b> unless you apply them to the whole block. The main lifts\' sets and percentages come from the wave table.</p>' +
       '<div class="row block-tools"><button type="button" class="small" data-action="block-all" data-mode="' + (slots.every(function (x) { return blockOpen[day + '|' + x.id]; }) ? 'collapse' : 'expand') + '">' +
       (slots.every(function (x) { return blockOpen[day + '|' + x.id]; }) ? 'Collapse all' : 'Expand all') + '</button>' +
       '<span class="hint" style="margin:0">Tap an exercise to edit it. ▲▼ change the order.</span></div>' +
       rows + blockFitHtml(pr, week, day) +
       '<div class="card"><div class="row">' +
-      '<button type="button" class="primary" data-action="save-slots">Save this week</button>' +
-      '<button type="button" data-action="push-all">Apply to all ' + P0.weeks + ' weeks</button>' +
-      '<button type="button" data-action="jump-here">Train this session</button></div></div>' +
-      '<div class="card"><h3>Week ' + week + ' sets by group</h3><p class="hint">' +
-      Object.keys(vol).sort().map(function (g) { return pretty(g) + ' ' + vol[g]; }).join(' · ') +
-      ' &nbsp;—&nbsp; <b>' + Object.keys(vol).reduce(function (t, g) { return t + vol[g]; }, 0) + ' sets</b></p></div>';
+      '<button type="button" class="primary" data-action="jump-here">Train this session</button>' +
+      '<button type="button" data-action="push-all">Apply to all ' + P0.weeks + ' weeks</button></div></div>' +
+      '<div class="card"><h3>Week ' + week + ' sets by group</h3><p class="hint block-vol">' + blockVolumeHtml(pr, week) + '</p></div>';
   }
 
   /* ---------------- setup ---------------- */
@@ -3220,14 +3296,92 @@ details.info .row{margin-top:10px}
     return sw + (sv === 'guide' ? guideHtml() : viewSetupSettings());
   }
 
-  function viewSetupSettings() {
+  // Settings save as they are changed: there is no Save button to miss. box is the field just changed.
+  function saveSetup(box) {
+    // What the bar and plate boxes showed, taken before the unit can change: a value is
+    // stored only if it was edited, so switching kg to lb does not save the kg bar as pounds.
+    var shown = { bar: barKg(), ez: ezKg(), trap: trapKg(), plates: plateList().join(',') };
+    // Checked first, so a bad plate list leaves nothing half-saved.
+    var plBox = document.getElementById('in-plates'), plateNums = null;
+    if (plBox) {
+      var list = plBox.value.split(/[,\s]+/).map(Number).filter(function (x) { return x > 0; });
+      if (!list.length) { toast('Type at least one plate, like 20, 10, 5, 2.5'); plBox.value = plateList().join(', '); if (box === plBox) { return; } }
+      else { plateNums = list.filter(function (x, i) { return list.indexOf(x) === i; }).sort(function (x, y) { return y - x; }); }
+    }
+    document.querySelectorAll('.in-tm').forEach(function (el) {
+      var v = num(el.value), l = state.lifts[Number(el.dataset.i)];
+      if (v > 0 && v !== l.tm) { tmSettled(l.name); l.tm = v; }
+    });
+    document.querySelectorAll('.in-inc').forEach(function (el) {
+      var v = num(el.value); if (v !== null) { state.lifts[Number(el.dataset.i)].inc = v; }
+    });
+    document.querySelectorAll('.in-step').forEach(function (el) {
+      var v = num(el.value); if (v !== null && v > 0) { state.settings.increments[el.dataset.equip] = v; }
+    });
+    // Not every screen has every field (the machine plan has no maxes, bodyweight or nutrition).
+    var fieldValue = function (id) { var el = document.getElementById(id); return el ? el.value : null; };
+    state.settings.unit = fieldValue('in-unit') || state.settings.unit;
+    var r = num(fieldValue('in-round')); if (r > 0) { state.settings.rounding = r; }
+    var bw = num(fieldValue('in-bw')); if (bw !== null) { state.settings.bodyweight = bw; }
+    var m = num(fieldValue('in-maint')); if (m !== null) { state.settings.maintenance = m; }
+    var su = num(fieldValue('in-surplus')); if (su !== null) { state.settings.surplus = su; }
+    var bar = num(fieldValue('in-bar')); if (bar !== null && bar >= 0 && bar !== shown.bar) { state.settings.barWeight = bar; }
+    if (plateNums && plateNums.join(',') !== shown.plates) { state.settings.plates = plateNums; }
+    var ez = num(fieldValue('in-ez')); if (ez !== null && ez >= 0 && ez !== shown.ez) { state.settings.ezBarWeight = ez; }
+    var trap = num(fieldValue('in-trap')); if (trap !== null && trap >= 0 && trap !== shown.trap) { state.settings.trapBarWeight = trap; }
+    {
+      var rm = num(fieldValue('in-rest-main')); if (rm !== null && rm >= 15 && rm !== restMain()) { state.settings.restMain = rm; }
+      var ra = num(fieldValue('in-rest-acc')); if (ra !== null && ra >= 15 && ra !== restAcc()) { state.settings.restAcc = ra; }
+      var snd = document.getElementById('in-rest-sound'); if (snd) { state.settings.restSound = snd.checked; }
+      var awake = document.getElementById('in-awake'); if (awake) { state.settings.keepAwake = awake.checked; }
+      var th = fieldValue('in-theme'); if (th === 'dark' || th === 'light' || th === 'auto') { state.settings.theme = th; }
+    }
+    save();
+    // The unit and the theme change what the page says or looks like; the rest is painted in place,
+    // because a re-render would take the focus out of the box just tapped.
+    if (box && (box.id === 'in-unit' || box.id === 'in-theme')) { render(); } else { paintSetup(); }
+    toast('Saved');
+  }
+  // After a save: a box left blank or with a number that was refused goes back to the stored one, and
+  // the figures worked out from the settings follow.
+  function paintSetup() {
+    var s = state.settings;
+    var put = function (el, v) { if (el && el !== document.activeElement && num(el.value) !== num(v)) { el.value = v; } };
+    document.querySelectorAll('.in-tm').forEach(function (el) { put(el, state.lifts[Number(el.dataset.i)].tm); });
+    document.querySelectorAll('.in-inc').forEach(function (el) { put(el, state.lifts[Number(el.dataset.i)].inc); });
+    document.querySelectorAll('.in-step').forEach(function (el) { put(el, s.increments[el.dataset.equip]); });
+    [['in-round', s.rounding], ['in-bw', s.bodyweight], ['in-maint', s.maintenance], ['in-surplus', s.surplus], ['in-bar', barKg()], ['in-ez', ezKg()],
+      ['in-trap', trapKg()], ['in-rest-main', restMain()], ['in-rest-acc', restAcc()]].forEach(function (x) { put(document.getElementById(x[0]), x[1]); });
+    var pl = document.getElementById('in-plates');
+    if (pl && pl !== document.activeElement) { pl.value = plateList().join(', '); }
+    document.querySelectorAll('#app .tm-now').forEach(function (el) { el.textContent = tmNowText(el.dataset.lift); });
+    // The start card on the same page (week 16) suggests from the training max.
+    cycleProposals().forEach(function (pp) {
+      var row = document.querySelector('.nc-row[data-lift="' + pp.name + '"]');
+      if (row && pp.start !== null) { row.querySelector('.nc-tm').value = pp.start; }
+    });
+    var nut = document.getElementById('nutrition-out');
+    if (nut) { nut.innerHTML = nutritionRowsHtml(); }
+  }
+  function tmNowText(name) {
+    var lift = E.tracked(name, state.lifts);
+    if (!started()) {
+      var pp = cycleProposals().filter(function (x) { return nameKey(x.name) === nameKey(name); })[0];
+      return pp && pp.start ? 'Start at ' + fmt(pp.start) : 'Not set yet';
+    }
+    return 'TM now ' + (lift ? fmt(lift.tm) : '–');
+  }
+  function nutritionRowsHtml() {
     var s = state.settings;
     // Protein is prescribed per kg of bodyweight; convert when the app is in lb
     // or the maths silently doubles the target.
     var bwKg = s.unit === 'lb' ? s.bodyweight * 0.45359237 : s.bodyweight;
-    var protein = [Math.round(bwKg * 2), Math.round(bwKg * 2.2)];
-    var atDefault = state.cursor.week === 1 && state.cursor.day === 0 &&
-      Object.keys(state.logs).length === 0;
+    return '<tr><td>Protein</td><td><b>' + Math.round(bwKg * 2) + ' – ' + Math.round(bwKg * 2.2) + ' g/day</b></td><td class="hint">2.0–2.2 g/kg</td></tr>' +
+      '<tr><td>Target calories</td><td><b>' + (s.maintenance + s.surplus) + ' kcal</b></td><td class="hint">Re-estimate maintenance every 2–3 weeks from your weight trend</td></tr>';
+  }
+
+  function viewSetupSettings() {
+    var s = state.settings;
     var startCard = '<section class="card' + '' + '">' +
       '<h2>Start / jump to a week</h2>' +
       '<p class="hint">Currently set to <b>' + esc(programme().days[state.cursor.day].name) + ', Week ' + state.cursor.week + '</b> ' +
@@ -3242,8 +3396,12 @@ details.info .row{margin-top:10px}
     // The start card (v3 only): until the block has started, during a test
     // week, and in the last week of a block.
     var showStart = startCardShown();
-    return (showStart ? newCycleCard() : '') + (started() ? startCard + trainingTimeCard() : '') + rmCalculatorCard() +
-      '<section class="card"><h2>Training maxes</h2>' +
+    return (!started() ? '<section class="card pending-card"><h2>Your block has not started</h2><p class="hint">Step ' + wizStep() + ' of ' + WIZ.length + ' of the set-up is waiting on Today.</p>' +
+      '<div class="row"><button type="button" class="primary" data-action="tab" data-tab="today">Continue the set-up</button></div></section>'
+      : showStart ? newCycleCard() : '') + (started() ? startCard + trainingTimeCard() : '') + rmCalculatorCard() +
+      '<section class="card settings-card">' +
+      '<p class="hint">Settings save as you change them.</p>' +
+      (started() ? '<h2>Training maxes</h2>' +
       '<p class="hint">Every lift here can be used as a percentage-based load. Only lifts used as a <b>main</b> lift take an AMRAP and progress automatically — see Progress.</p>' +
       '<table class="table"><thead><tr><th>Lift</th><th>TM (' + U() + ')</th><th>Per-rep increment</th><th></th></tr></thead><tbody>' +
       state.lifts.map(function (l, i) {
@@ -3252,7 +3410,7 @@ details.info .row{margin-top:10px}
           '<td><input type="number" step="0.5" min="0" class="in-tm" data-i="' + i + '" value="' + l.tm + '"></td>' +
           '<td><input type="number" step="0.25" min="0" class="in-inc" data-i="' + i + '" value="' + l.inc + '"></td>' +
           '<td class="hint">' + (prog ? 'progresses' : 'load only') + '</td></tr>';
-      }).join('') + '</tbody></table>' +
+      }).join('') + '</tbody></table>' : '') +
       '<h2>Block</h2><div class="row wrap">' +
       '<label>Units <select id="in-unit">' + ['kg', 'lb'].map(function (u) {
         return '<option value="' + u + '"' + (u === s.unit ? ' selected' : '') + '>' + u + '</option>';
@@ -3278,17 +3436,14 @@ details.info .row{margin-top:10px}
           '<label>Plates, each side <input type="text" id="in-plates" value="' + plateList().join(', ') + '" placeholder="25, 20, 15, 10, 5, 2.5, 1.25"></label></div>' +
           '<div class="row wrap"><label>EZ bar (' + U() + ') <input type="number" step="0.5" min="0" id="in-ez" value="' + ezKg() + '"></label>' +
           '<label>Trap bar (' + U() + ') <input type="number" step="0.5" min="0" id="in-trap" value="' + trapKg() + '"></label></div>' +
-          '<p class="hint sm">The EZ bar starts at 9 kg and the trap bar at 25 kg. The trap bar is a guess: weigh yours, or read it off the bar. A weighted chin-up or dip shows the plates to hang on the belt, from your bodyweight below. A Smith machine, T-bar machine or sled shows nothing, because their empty weight varies.</p>'
+          '<p class="hint sm">The EZ bar starts at 9 kg and the trap bar at 25 kg. The trap bar is a guess: weigh yours, or read it off the bar. A weighted chin-up or dip shows the plates to hang on the belt, from the bodyweight above. A Smith machine, T-bar machine or sled shows nothing, because their empty weight varies.</p>'
         : '') +
       '<h2>Nutrition</h2><div class="row wrap">' +
       '<label>Maintenance (kcal) <input type="number" step="10" id="in-maint" value="' + s.maintenance + '"></label>' +
       '<label>Surplus (kcal) <input type="number" step="10" id="in-surplus" value="' + s.surplus + '"></label>' +
-      '</div><table class="table"><tbody>' +
-      '<tr><td>Protein</td><td><b>' + protein[0] + ' – ' + protein[1] + ' g/day</b></td><td class="hint">2.0–2.2 g/kg</td></tr>' +
-      '<tr><td>Target calories</td><td><b>' + (s.maintenance + s.surplus) + ' kcal</b></td><td class="hint">Re-estimate maintenance every 2–3 weeks from your weight trend</td></tr>' +
-      '</tbody></table>' +
+      '</div><table class="table"><tbody id="nutrition-out">' + nutritionRowsHtml() + '</tbody></table>' +
       restSetupHtml() +
-      '<button type="button" class="primary" id="save-setup" data-action="save-setup">Save</button></section>' +
+      '</section>' +
       '<section class="card"><h2>Data</h2><div class="row">' +
       '<button type="button" data-action="export">Export JSON</button>' +
       '<button type="button" data-action="import">Import JSON</button>' +
@@ -3875,7 +4030,74 @@ details.info .row{margin-top:10px}
     return '<button type="button" class="small" data-action="apply-tm" data-lift="' + esc(name) + '" data-tm="' + nt + '" data-k="' + esc(k) + '" data-base="' + base + '" data-reps="' + reps + '">Apply</button>';
   }
 
+  // Every Realization AMRAP that has been logged and not applied yet: the newest wave of each lift.
+  // It used to be found only in Progress, so a wave could be run on the old max without a word.
+  function tmDue() {
+    var out = [];
+    E.progressingLifts(programme()).forEach(function (name) {
+      var lift = E.tracked(name, state.lifts);
+      for (var slot = P0.waveSlots.length - 1; lift && slot >= 0; slot--) {
+        var k = slot + '|' + name;
+        if (state.trackerBase[k] !== undefined) { return; }
+        if (!testedInWave(slot, name)) { continue; }
+        var reps = state.tracker[k] === undefined ? loggedAmrapFor(slot, name) : state.tracker[k];
+        if (reps === null || reps === undefined) { continue; }
+        var std = E.standardReps(P0.waveSlots[slot]);
+        out.push({ k: k, slot: slot, week: slot * 4 + 3, name: name, base: lift.tm, reps: reps, std: std, nt: E.nextTM(lift.tm, reps, std, lift.inc) });
+        return;
+      }
+    });
+    return out;
+  }
+  // A training max set some other way (Setup, the 1RM calculator) after the all-out set stands in for
+  // applying it: offering it again would add the same set twice. The ledger still has it.
+  function tmSettled(name) {
+    tmDue().forEach(function (d) {
+      if (nameKey(d.name) === nameKey(name)) { state.tmLater = state.tmLater || {}; state.tmLater[d.k] = true; }
+    });
+  }
+  function tmDueRow(d) {
+    var over = d.reps - d.std;
+    return '<li class="tm-due" data-lift="' + esc(d.name) + '"><div><b>' + esc(d.name) + '</b> ' +
+      (d.nt === d.base ? 'stays at ' + fmt(d.base) : fmt(d.base) + ' → <b>' + fmt(d.nt) + '</b>') + ' ' + U() +
+      '<div class="hint sm">' + d.reps + ' reps, ' + (over > 0 ? over + ' over' : over < 0 ? -over + ' under' : 'on') + ' the standard of ' + d.std + '</div></div>' +
+      '<button type="button" class="small primary" data-action="apply-tm" data-lift="' + esc(d.name) + '" data-tm="' + d.nt + '" data-k="' + esc(d.k) + '" data-base="' + d.base + '" data-reps="' + d.reps + '">Apply</button></li>';
+  }
+  // In the session summary: the lifts whose all-out set was in that session, offered or done.
+  function summaryTmHtml(week, day) {
+    if (E.phaseFor(week) !== 'Realization') { return '<div class="sum-tm" hidden></div>'; }
+    var slot = Math.floor((week - 1) / 4), due = tmDue();
+    var rows = mainSlots(week, day).map(function (ms) {
+      var name = E.progressingLifts(programme()).filter(function (n) { return nameKey(n) === nameKey(ms.movement); })[0];
+      var k = slot + '|' + name;
+      var d = due.filter(function (x) { return x.k === k; })[0];
+      if (d) { return tmDueRow(d); }
+      var lift = name && E.tracked(name, state.lifts);
+      return lift && state.trackerBase[k] !== undefined && !laterApplied(slot, name)
+        ? '<li class="tm-due"><div><b>' + esc(name) + '</b> ' + fmt(lift.tm) + ' ' + U() + '</div><span class="hint">applied ✓</span></li>' : '';
+    }).join('');
+    return '<div class="sum-tm" data-week="' + week + '" data-day="' + day + '"' + (rows ? '' : ' hidden') + '><h3>New training max</h3><ul class="sum-list">' + rows + '</ul>' +
+      '<p class="hint sm">Every main-lift weight from here on is worked out from it.</p></div>';
+  }
+  // On Today until it is applied or put off, for anyone who closed the summary without tapping it.
+  function tmDueCard(week, day) {
+    var here = mainSlots(week, day).map(function (ms) { return nameKey(ms.movement); });
+    var due = tmDue().filter(function (d) {
+      // Not while that session is still open: the set could yet be corrected.
+      return !(state.tmLater || {})[d.k] && !(d.week === week && here.indexOf(nameKey(d.name)) !== -1);
+    });
+    if (!due.length) { return ''; }
+    return '<div class="card tm-card"><h2>' + (due.length === 1 ? 'New training max' : 'New training maxes') + '</h2>' +
+      '<p class="hint">From your all-out set' + (due.length === 1 ? '' : 's') + '. The next wave runs on the old max until you apply it.</p>' +
+      '<ul class="sum-list">' + due.map(tmDueRow).join('') + '</ul>' +
+      '<div class="row"><button type="button" class="small" data-action="tm-later" data-k="' + esc(due.map(function (d) { return d.k; }).join('~')) + '">Not now</button></div></div>';
+  }
+
   function viewProgress() {
+    if (!started()) {
+      return '<section class="card pending-card"><h2>Nothing to show yet</h2><p class="hint">Your training maxes, charts and records start with your block.</p>' +
+        '<div class="row"><button type="button" class="primary" data-action="tab" data-tab="today">Continue the set-up</button></div></section>';
+    }
     var pr = programme();
     var lifts = E.progressingLifts(pr);
     var rows = '';
@@ -3932,7 +4154,7 @@ details.info .row{margin-top:10px}
 
     var full = '<section class="card"><h2>Training max</h2>' +
       '<p class="hint">New TM = old TM + (AMRAP reps − standard) × increment. A lift gets a row only in the waves where it is a main lift and takes a Realization AMRAP. Miss the standard and the TM drops, which is the method working.</p>' +
-      '<div class="scroll"><table class="table"><thead><tr><th>Weeks</th><th>Wave</th><th>Lift</th><th>TM</th><th>Std</th><th>AMRAP</th><th>Inc</th><th>New TM</th><th></th></tr></thead><tbody>' +
+      '<div class="scroll"><table class="table ledger"><thead><tr><th>Weeks</th><th>Wave</th><th>Lift</th><th>TM</th><th>Std</th><th>AMRAP</th><th>Inc</th><th>New TM</th><th></th></tr></thead><tbody>' +
       rows + '</tbody></table></div></section>' +
       (oneRmHtml ? '<section class="card"><h2>Estimated 1RM</h2>' +
         '<p class="hint">From the final set of each main-lift session where you went all out: a Realization AMRAP, or a set logged with 0 reps left (sets with reps left and deloads are left out, since they read low; the ramp sets before the final set do not count). * means over 10 reps, which reads high. Flat into a new wave means the TM is about right; falling means it is set too high.</p>' +
@@ -3975,44 +4197,85 @@ details.info .row{margin-top:10px}
 
   // The reps an exercise is done for, and its RIR: what the plan or the library gives, or your own.
   // Shown as placeholders when not your own, so the difference stays visible (like Step).
+  function libMeta(name) {
+    var sc = ownScheme(name) || defaultScheme(name), inc = incrementFor(name), m = movementInfo(name) || {};
+    return [sc ? sc[0] + '–' + sc[1] + ' reps' : '', inc ? '+' + fmt(inc) + ' ' + U() : 'no step', equipName(m.equip)].filter(Boolean).join(' · ');
+  }
   function libRepsCell(name) {
     var own = ownScheme(name), base = defaultScheme(name);
     var v = function (i) { return own ? own[i] : ''; }, ph = function (i) { return base ? base[i] : '–'; };
-    return '<td class="lib-reps"><span class="lib-lbl">Reps</span><div class="lib-reps-row" data-movement="' + esc(name) + '">' +
+    return '<div class="lib-reps"><span class="lib-lbl">Reps</span><div class="lib-reps-row" data-movement="' + esc(name) + '">' +
       '<input type="number" inputmode="numeric" min="1" step="1" class="lib-r lib-lo" aria-label="Fewest reps" value="' + v(0) + '" placeholder="' + ph(0) + '">' +
       '<span>to</span><input type="number" inputmode="numeric" min="1" step="1" class="lib-r lib-hi" aria-label="Most reps" value="' + v(1) + '" placeholder="' + ph(1) + '">' +
       (NO_RANGE_RIR ? '' : '<span>RIR</span><input type="number" inputmode="numeric" min="0" step="1" class="lib-r lib-rir" aria-label="Reps in reserve" value="' + v(2) + '" placeholder="' + ph(2) + '">') + '</div>' +
-      '<div class="hint sm reps-src">' + esc(own ? 'set by you' : !base ? 'no scheme (timed or yours): the slot keeps its numbers' : templateSlotFor(name) ? 'from the plan' : 'from the library') + '</div></td>';
+      '<div class="hint sm reps-src">' + esc(own ? 'set by you' : !base ? 'no scheme (timed or yours): the slot keeps its numbers' : templateSlotFor(name) ? 'from the plan' : 'from the library') + '</div></div>';
   }
 
+  // One line per exercise, opened to edit it, with a search on top: the full list ran to 46 phone
+  // screens. What is open and what is typed in the search are view state, not saved. Folding only
+  // hides the boxes, so everything that reads them is unaffected.
+  var libOpen = {}, libQuery = '';
   function viewLibrary() {
-    return '<section class="card"><h2>Exercise library</h2>' +
-      '<p class="hint">Every exercise has an <b>equipment</b> type, and a version on different kit is its own exercise — a dumbbell fly and a machine fly step up by different amounts. ' +
-      '<b>Step</b> is how much it goes up by when you earn a progression: leave it blank to follow the equipment default from Setup, or type a number to pin this one exercise to a step of its own. ' +
-      'Band, bodyweight and cardio have no default step — give one a number here and it will progress.' +
-      (P0.schemes ? ' <b>Reps</b> are the exercise\'s own: they go with it into any slot it is swapped or picked into. Type your own and the plan follows wherever it still had the old numbers; clear them to go back.' : '') + '</p></section>' +
+    return '<section class="card lib-top"><h2>Exercise library</h2>' +
+      '<input type="search" id="lib-q" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Name, muscle or kit" aria-label="Search exercises" value="' + esc(libQuery) + '">' +
+      '<p class="hint lib-count" aria-live="polite"></p>' +
+      '<details class="lib-help"><summary>What you can change here</summary>' +
+      '<p class="hint">Tap an exercise to open it. <b>Reps</b> are the exercise\'s own range: it takes them into any slot it is swapped or picked into, and your plan follows a change. ' +
+      '<b>Step</b> is how much the weight goes up when you earn it: blank follows the equipment\'s step in Setup. Band, bodyweight and cardio have no step unless you give one here. ' +
+      'Clear a box to go back to the default. A version on different kit is its own exercise, because a dumbbell and a machine go up by different amounts.</p></details></section>' +
       '<section>' + P0.groups.map(function (g) {
         var items = movementsIn(g);
         if (!items.length) { return ''; }
-        return '<div class="card"><h3>' + pretty(g) + '</h3>' +
-          '<table class="table libtable"><thead><tr><th>Exercise</th>' + (P0.schemes ? '<th>Reps</th>' : '') + '<th>Step (' + U() + ')</th><th>Equipment</th></tr></thead><tbody>' +
-          items.map(function (m) {
-            var mine = (state.customMovements || []).some(function (c) { return c.name === m.name; });
-            var own = (state.movementIncrements || {})[m.name];
-            var eq = equipIncrementFor(m.name);
-            return '<tr><td>' + esc(m.name) + ' ' + videoLink(m.name) + (mine ? ' <span class="tag">YOURS</span>' : '') +
-              (m.note ? '<div class="hint sm">' + esc(m.note) + '</div>' : '') + '</td>' +
-              (P0.schemes ? libRepsCell(m.name) : '') +
-              '<td class="lib-step"><span class="lib-lbl">Step (' + U() + ')</span><input type="number" step="0.01" min="0.01" class="lib-inc" data-movement="' + esc(m.name) + '"' +
-              ' value="' + (own === undefined || own === null ? '' : own) + '"' +
-              ' placeholder="' + (eq === null ? '—' : eq) + '">' +
-              '<div class="hint sm inc-src">' + esc(incSourceLabel(m.name)) + '</div></td>' +
-              '<td class="lib-type"><span class="lib-lbl">Equipment</span><select class="lib-equip" data-movement="' + esc(m.name) + '">' +
-              P0.equipment.map(function (eq) {
-                return '<option value="' + eq + '"' + (eq === m.equip ? ' selected' : '') + '>' + esc(equipName(eq)) + '</option>';
-              }).join('') + '</select><div class="hint sm">' + esc(m.kit) + '</div></td></tr>';
-          }).join('') + '</tbody></table></div>';
+        return '<div class="card lib-group"><h3>' + pretty(g) + '</h3>' + items.map(function (m) { return libItemHtml(m, g); }).join('') + '</div>';
       }).join('') + '</section>';
+  }
+  function libItemHtml(m, g) {
+    var mine = (state.customMovements || []).some(function (c) { return c.name === m.name; });
+    var own = (state.movementIncrements || {})[m.name];
+    var eq = equipIncrementFor(m.name);
+    var open = !!libOpen[nameKey(m.name)];
+    var find = [m.name, m.kit, pretty(g), BODY_NAMES[g] || '', equipName(m.equip), mine ? 'yours' : ''].join(' ').toLowerCase();
+    return '<div class="lib-item" data-find="' + esc(find) + '" data-movement="' + esc(m.name) + '">' +
+      '<button type="button" class="lib-head" data-action="lib-toggle" aria-expanded="' + open + '"><span class="lib-name">' + esc(m.name) + (mine ? ' <span class="tag">YOURS</span>' : '') + '</span>' +
+      '<span class="hint sm lib-meta">' + esc(libMeta(m.name)) + '</span></button>' +
+      '<div class="lib-body"' + (open ? '' : ' hidden') + '>' +
+      '<p class="hint">' + esc(m.note || '') + ' ' + videoLink(m.name) + '</p>' +
+      (P0.schemes ? libRepsCell(m.name) : '') +
+      '<div class="lib-two"><div class="lib-step"><span class="lib-lbl">Step (' + U() + ')</span><input type="number" inputmode="decimal" step="0.01" min="0.01" class="lib-inc" data-movement="' + esc(m.name) + '"' +
+      ' value="' + (own === undefined || own === null ? '' : own) + '" placeholder="' + (eq === null ? '—' : eq) + '">' +
+      '<div class="hint sm inc-src">' + esc(incSourceLabel(m.name)) + '</div></div>' +
+      '<div class="lib-type"><span class="lib-lbl">Equipment</span><select class="lib-equip" data-movement="' + esc(m.name) + '">' +
+      P0.equipment.map(function (e) {
+        return '<option value="' + e + '"' + (e === m.equip ? ' selected' : '') + '>' + esc(equipName(e)) + '</option>';
+      }).join('') + '</select><div class="hint sm">' + esc(m.kit) + '</div></div></div></div></div>';
+  }
+  // Every word typed has to be in the name, the muscle or the kit. Filters in place, so the search
+  // box keeps the focus.
+  function filterLibrary() {
+    if (state.ui.tab !== 'library') { return; }
+    var words = libQuery.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, all = 0;
+    document.querySelectorAll('#app .lib-group').forEach(function (g) {
+      var any = false;
+      g.querySelectorAll('.lib-item').forEach(function (it) {
+        var hit = words.every(function (w) { return it.dataset.find.indexOf(w) !== -1; });
+        it.hidden = !hit; all++;
+        if (hit) { any = true; shown++; }
+      });
+      g.hidden = !any;
+    });
+    var c = document.querySelector('#app .lib-count');
+    if (c) {
+      c.textContent = !words.length ? all + ' exercises' : shown ? shown + ' of ' + all + ' exercises'
+        : 'Nothing found. You can add your own from Swap on Today, or in Block.';
+    }
+    // The section buttons jump to groups; with some hidden by a search they would go nowhere.
+    var nav = document.querySelector('#app .subnav');
+    if (nav) { nav.hidden = !!words.length; }
+  }
+  function paintLibMeta(name) {
+    document.querySelectorAll('#app .lib-item').forEach(function (it) {
+      if (nameKey(it.dataset.movement) === nameKey(name)) { it.querySelector('.lib-meta').textContent = libMeta(name); }
+    });
   }
 
   /* ---------------- reading the DOM ---------------- */
@@ -4105,10 +4368,19 @@ details.info .row{margin-top:10px}
       // so it sets the max outright: 90% of a recent 1RM.
       var result = (state.cycleResults || {})[name];
       if (validResult(result)) { start = tmFromResult(result); }
+      // Before the first block there is no training max yet, only the example numbers the app ships
+      // with, and those are never offered as anyone's own.
+      if (!started()) {
+        tm = null;
+        var typed = (state.startTm || {})[name];
+        start = typed && typed.on === resultKey(result) ? typed.tm : validResult(result) ? tmFromResult(result) : null;
+      }
       return { name: name, tm: tm, best: best, fromBest: fromBest, result: result || null, start: start };
     });
   }
 
+  // A max typed over the suggested one stands until the result under it changes.
+  function resultKey(x) { return x ? x.kg + 'x' + x.reps : ''; }
   // A single is its own 1RM; Epley would add 3% to it. Past 10 reps the
   // estimate is too loose to set a max from.
   function resultE1RM(kg, reps) { return reps === 1 ? kg : E.estimate1RM(kg, reps); }
@@ -4119,6 +4391,7 @@ details.info .row{margin-top:10px}
 
   // The start card is on screen: before the block starts, during a test week, and in
   // the last week of a block.
+  function startWord() { return started() ? 'the start card' : 'your set-up'; }
   function startCardShown() { return (!started() || !!state.testWeek || state.cursor.week >= P0.weeks); }
 
   // For anyone who would rather give a 1RM than run the test week. Two ways in: a 1RM
@@ -4145,7 +4418,7 @@ details.info .row{margin-top:10px}
     var mode = rmMode(), start = startCardShown();
     var rows = E.progressingLifts(nextProgramme()).map(function (name) {
       var lift = E.tracked(name, state.lifts);
-      return '<tr class="rm-row" data-lift="' + esc(name) + '"><td>' + esc(name) + '<div class="hint sm">TM now ' + (lift ? fmt(lift.tm) : '–') + '</div></td>' +
+      return '<tr class="rm-row" data-lift="' + esc(name) + '"><td>' + esc(name) + '<div class="hint sm tm-now" data-lift="' + esc(name) + '">' + tmNowText(name) + '</div></td>' +
         '<td><div class="nc-res"><input type="number" inputmode="decimal" step="0.5" min="0" class="rm-kg" placeholder="' + (mode === 'known' ? '1RM ' : '') + U() + '">' +
         (mode === 'set' ? '<span>×</span><input type="number" inputmode="numeric" step="1" min="1" class="rm-reps" placeholder="reps">' : '') + '</div>' +
         '<div class="hint sm rm-out"></div></td>' +
@@ -4227,7 +4500,7 @@ details.info .row{margin-top:10px}
     var loose = found.filter(function (c) { return c.eff > 10 && (!pick || effortAt(c) > effortAt(pick)); })[0] || null;
     if (pick) {
       var seasons = (state.archive || []).length > 0 || cur > 1;
-      pick.where = pick.inStart ? pick.label + ', in the start card'
+      pick.where = pick.inStart ? pick.label + ', in ' + startWord()
         : pick.label + (pick.week && pick.week <= P0.weeks ? ', week ' + pick.week : ', end of cycle ' + pick.cycle) + (seasons && pick.week && pick.week <= P0.weeks ? ' of cycle ' + pick.cycle : '');
       if (pick.label === 'AMRAP') {
         if (pick.phase !== 'Realization') { pick.where = pick.phase + ' ' + pick.where; }
@@ -4255,6 +4528,7 @@ details.info .row{margin-top:10px}
       state.cycleResults = state.cycleResults || {};
       state.cycleResults[name] = { kg: kg, reps: reps, source: source };
     } else {
+      tmSettled(name);
       state.lifts.forEach(function (l) { if (nameKey(l.name) === nameKey(name)) { l.tm = tm; } });
     }
     return tm;
@@ -4264,18 +4538,18 @@ details.info .row{margin-top:10px}
     var start = startCardShown();
     var rows = E.progressingLifts(nextProgramme()).map(function (name) {
       var lift = E.tracked(name, state.lifts), f = lastMaxEffort(name), e = f.effort;
-      return '<tr class="rm-auto" data-lift="' + esc(name) + '"><td>' + esc(name) + '<div class="hint sm">TM now ' + (lift ? fmt(lift.tm) : '–') + '</div></td><td>' +
+      return '<tr class="rm-auto" data-lift="' + esc(name) + '"><td>' + esc(name) + '<div class="hint sm tm-now" data-lift="' + esc(name) + '">' + tmNowText(name) + '</div></td><td>' +
         (e ? '<div><b>' + fmt(e.kg) + ' × ' + e.reps + '</b>' + (e.rir ? ' + ' + e.rir + ' in reserve' : '') + ' <span class="hint sm">' + esc(e.where) + '</span></div><div class="hint sm rm-auto-out">' + rmOutHtml(e.kg, e.eff) + '</div>' +
              (e.note ? '<div class="hint sm">' + esc(e.note) + '</div>' : '')
            : '<div class="hint">No all-out set to read yet</div><div class="hint sm">Only an all-out set counts: a test week, a Realization AMRAP, or a set logged with 0 reps left.</div>') +
         (f.loose && (!e || effortAt(f.loose) > effortAt(e)) ? looseNote(f.loose) : '') + '</td>' +
         '<td>' + (e && !e.inStart ? '<button type="button" class="small" data-action="rm-auto-use" data-lift="' + esc(name) + '">' + (start ? 'Use as start' : 'Set TM') + '</button>'
-                  : (e ? '<span class="hint sm">in the start card</span>' : '')) + '</td></tr>';
+                  : (e ? '<span class="hint sm">in ' + startWord() + '</span>' : '')) + '</td></tr>';
     }).join('');
     var anyUsable = E.progressingLifts(nextProgramme()).some(function (n) { var e = lastMaxEffort(n).effort; return e && !e.inStart; });
     return '<section class="card rm-card"><h2>1RM calculator</h2>' +
       '<p class="hint">Your training max is 90% of a recent 1RM, the method\'s rule. This reads your last all-out set (a test, a Realization AMRAP, or a set logged with 0 reps left), so there is nothing to type. A set with reps left is not used, and its RIR is never added to the reps. ' +
-      (start ? 'Use it and it goes into the start card as that lift\'s result.'
+      (start ? 'Use it and it goes into ' + startWord() + ' as that lift\'s result.'
         : 'Your block is running, so using one changes that lift\'s training max now: the waves and the supports follow it from the next session.') + '</p>' +
       '<div class="scroll"><table class="table nc-table"><thead><tr><th>Lift</th><th>Last test or AMRAP</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       (anyUsable ? '<div class="row"><button type="button" class="primary small" data-action="rm-auto-all">' + (start ? 'Use all as starting maxes' : 'Set all training maxes') + '</button></div>' : '') +
@@ -4309,7 +4583,7 @@ details.info .row{margin-top:10px}
   function testPlan(name) {
     var pp = cycleProposals().filter(function (x) { return nameKey(x.name) === nameKey(name); })[0] || {};
     var est = validResult(pp.result) && pp.result.source !== 'test week' ? resultE1RM(pp.result.kg, pp.result.reps)
-      : pp.best ? pp.best.e : (pp.tm ? pp.tm / 0.9 : null);
+      : pp.best ? pp.best.e : (pp.tm || pp.start ? (pp.tm || pp.start) / 0.9 : null);
     if (!est) { return { est: null, top: null, ramp: [] }; }
     est = Math.round(est * 10) / 10;
     var r = state.settings.rounding;
@@ -4427,6 +4701,7 @@ details.info .row{margin-top:10px}
     var kg = num(row.querySelector('.nc-kg').value), reps = num(row.querySelector('.nc-reps').value);
     if (kg > 0 && reps >= 1) { state.cycleResults[name] = { kg: kg, reps: reps, source: 'entered' }; }
     else { delete state.cycleResults[name]; }
+    wizSay('');
     save();
     var pp = cycleProposals().filter(function (x) { return nameKey(x.name) === nameKey(name); })[0];
     row.querySelector('.nc-tm').value = pp.start === null ? '' : pp.start;
@@ -4437,6 +4712,7 @@ details.info .row{margin-top:10px}
     var r = pp.result;
     if (r && r.reps > 10) { return 'over 10 reps — too many to set a max from'; }
     if (validResult(r)) { return r.source + ' · e1RM ' + fmt(resultE1RM(r.kg, r.reps)); }
+    if (!started()) { return r ? 'enter the weight and the reps' : pp.start ? 'typed in' : 'not set yet'; }
     return pp.best ? 'none yet · your log: ' + fmt(pp.best.kg) + ' × ' + pp.best.reps + ', wk ' + pp.best.week + ' → ' + fmt(pp.fromBest) : 'none yet · no recent set';
   }
 
@@ -4539,7 +4815,7 @@ details.info .row{margin-top:10px}
     // Fitted again after the carried swaps and order, so the cuts see the exercises really there.
     state.programme.cuts = E.planCuts(programme({ plan: true }), state.settings.minutes, 1, 0, {});
     state.short = {};
-    state.logs = {}; state.tracker = {}; state.trackerBase = {};
+    state.logs = {}; state.tracker = {}; state.trackerBase = {}; delete state.tmLater;
     state.cursor = { week: 1, day: 0 };
     state.backupThrough = 0; state.backupDismissedThrough = 0;
     state.ui.blockWeek = 1; state.ui.blockDay = 0; state.ui.tab = 'today';
@@ -4556,6 +4832,7 @@ details.info .row{margin-top:10px}
       state.lifts.forEach(function (l) { if (nameKey(l.name) === nameKey(name) && startTms[name] > 0) { l.tm = startTms[name]; } });
     });
     state.cycleResults = {}; state.testWeek = null;
+    delete state.startTm; delete state.bwSet; delete state.ui.wizStep;
     state.started = true;
     state.cursor = { week: 1, day: 0 };
     state.ui.blockWeek = 1; state.ui.blockDay = 0; state.ui.tab = 'today';
@@ -4566,12 +4843,70 @@ details.info .row{margin-top:10px}
 
 
 
+  // The first start, one thing at a time: you, your week, your maxes. Each step keeps what was
+  // typed (state.ui.wizStep, settings, state.startTm), so closing the app half way loses nothing.
+  // Nothing is assumed: bodyweight and the four maxes have to be given before the block starts.
+  var WIZ = ['About you', 'Your training week', 'Your starting maxes'];
+  // Without a bodyweight it is always the first step (a set-up begun in an earlier version).
+  function wizStep() { return !state.bwSet ? 1 : Math.max(1, Math.min(WIZ.length, state.ui.wizStep || 1)); }
   function welcomeView() {
-    return '<div class="card sess"><div class="sess-kicker">Welcome</div>' +
+    var n = wizStep(), body = n === 1 ? wizYouHtml() : n === 2 ? '<p class="hint">Choose how many days a week you can train and how long a session can be. The four main lifts (squat, bench press, deadlift, overhead press) are each trained once a week; the accessories are fitted to the time.</p>' + planPickHtml() : wizMaxesHtml();
+    return '<div class="card sess"><div class="sess-kicker">Step ' + n + ' of ' + WIZ.length + '</div>' +
       '<div class="sess-title">Set up your block</div>' +
-      '<p class="phase-note">A 16-week strength block on 2, 3 or 4 days a week, fitted to the time you have. ' +
-      'Choose your days and session length, then set your training maxes: the wave tables and every main-lift weight follow from them.</p>' +
-      '<div class="row"><button type="button" class="small" data-action="open-guide">New here? Read the guide</button></div></div>' + newCycleCard();
+      '<div class="wiz-bar" aria-hidden="true">' + WIZ.map(function (x, i) { return '<i class="' + (i < n ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+      (n === 1 ? '<p class="phase-note">A 16-week strength block built around squat, bench press, deadlift and overhead press. Three short steps and you are training.</p>' +
+        '<div class="row"><button type="button" class="small" data-action="open-guide">New here? Read the guide</button></div>' : '') + '</div>' +
+      '<section class="card wiz' + (n === 3 ? ' newcycle' : '') + '"><h2>' + WIZ[n - 1] + '</h2>' + body +
+      '<p class="wiz-msg" role="alert" hidden></p>' +
+      '<div class="wiz-nav">' + (n > 1 ? '<button type="button" data-action="wiz-back">‹ Back</button>' : '') +
+      (n < WIZ.length ? '<button type="button" class="primary" data-action="wiz-next">Next ›</button>'
+        : '<button type="button" class="primary" data-action="begin-block">Start block</button>') + '</div></section>' +
+      (n === 1 ? '<p class="hint wiz-import">Moving from another phone? <button type="button" class="small" data-action="import">Import a backup</button>' +
+        '<input type="file" id="import-file" accept=".json" hidden></p>' : '');
+  }
+  function wizYouHtml() {
+    var u = state.settings.unit;
+    return '<div class="pp-k">Units</div><div class="seg" role="group" aria-label="Units">' + ['kg', 'lb'].map(function (x) {
+      return '<button type="button" data-action="wiz-unit" data-v="' + x + '" class="' + (x === u ? 'on' : '') + '" aria-pressed="' + (x === u) + '">' + (x === 'kg' ? 'Kilograms' : 'Pounds') + '</button>';
+    }).join('') + '</div>' +
+      '<label class="wiz-bw"><span class="pp-k">Bodyweight (' + u + ')</span><input type="number" inputmode="decimal" step="0.1" min="0" id="wiz-bw" value="' + (state.bwSet ? state.settings.bodyweight : '') + '" placeholder="' + (u === 'kg' ? 'e.g. 80' : 'e.g. 175') + '"></label>' +
+      '<p class="hint">Chin-ups lift your bodyweight plus whatever hangs from the belt, so the app needs it for the weights. It stays on this phone.</p>';
+  }
+  function wizMaxesHtml() {
+    var tw = state.testWeek;
+    return '<p class="hint">Every main-lift weight comes from your <b>training max</b>, which is 90% of your one-rep max. For each lift, type a <b>heavy set you did recently</b> (10 reps or fewer) and the app works it out, or type the training max yourself.</p>' +
+      '<p class="hint"><b>Not sure what you can lift?</b> Run the test week: one short session per day, working up to a heavy set of three on each lift.</p>' +
+      (tw ? '<p class="hint"><b>Test week in progress</b> — day ' + (Math.min(tw.day || 0, testDays().length - 1) + 1) + ' of ' + testDays().length + '.</p>' : '') +
+      startRowsHtml(cycleProposals()) + startToolsHtml();
+  }
+  // What stops a step from being finished, in words, or ''.
+  function wizProblem(n) {
+    if (n === 1) {
+      var bw = num((document.getElementById('wiz-bw') || {}).value), lb = state.settings.unit === 'lb';
+      if (bw === null) { return 'Type your bodyweight to go on.'; }
+      if (bw < (lb ? 65 : 30) || bw > (lb ? 660 : 300)) { return 'That bodyweight does not look right in ' + (lb ? 'pounds' : 'kilograms') + '. Check the number and the units.'; }
+    }
+    if (n === 3) {
+      var none = [];
+      document.querySelectorAll('.nc-tm').forEach(function (el) { if (!(num(el.value) > 0)) { none.push(el.dataset.lift.toLowerCase()); } });
+      if (none.length) { return 'Still needed: ' + none.join(', ') + '. Type a heavy set or a training max for each, or run the test week.'; }
+    }
+    return '';
+  }
+  function wizSay(text) {
+    var el = document.querySelector('.wiz-msg');
+    if (el) { el.textContent = text; el.hidden = !text; if (text) { el.scrollIntoView({ block: 'center' }); } }
+  }
+  // Pounds are not kilograms relabelled: the rounding, the jumps and the steps are what a gym in
+  // pounds has. Only during set-up; a running block's unit is changed in Setup, where nothing converts.
+  function setStartUnit(u) {
+    if (u === state.settings.unit) { return; }
+    var d = u === 'lb' ? P0.defaults.lb : P0.defaults;
+    state.settings.unit = u; state.settings.rounding = d.rounding;
+    state.settings.increments = JSON.parse(JSON.stringify(d.increments));
+    state.lifts.forEach(function (l) { d.lifts.forEach(function (x) { if (nameKey(x.name) === nameKey(l.name)) { l.inc = x.inc; } }); });
+    // Numbers typed in the other unit would be wrong in this one.
+    state.startTm = {}; state.cycleResults = {}; delete state.bwSet;
   }
 
   // Setup's Guide: what the app is and how to set it up, for someone opening it for the first time.
@@ -4591,16 +4926,15 @@ details.info .row{margin-top:10px}
       card('Setting up for the first time',
         list('ol', [
           '<b>Add it to your home screen.</b> In Safari tap Share, then Add to Home Screen, and open it from there. Your data is kept on this phone only, and Safari can clear a website\'s data after 7 days without a visit; a home-screen app is kept.',
-          '<b>Check units, bar and plates</b> (Settings: Block, Bar and plates): kg or lb, your bar, and the plates your gym has, so the plate line under each set is right.',
-          '<b>Choose your days and session length</b> on the start card. The preview shows each day, its exercises and about how long it takes; the heavier weeks at the end of the block trim the lowest-priority work so the session still fits.',
-          '<b>Set the weight jumps</b> (Settings: Weight jumps): how much a weight goes up for each kind of kit. Look at your gym\'s dumbbells and pin stacks. One exercise can have its own jump in Library.',
-          '<b>Give each main lift a starting max</b> on the start card, in one of three ways: run the <b>test week</b> (a heavy triple on each lift), use the <b>1RM calculator</b> in Settings if you have logged sets, or <b>type a heavy set</b> you did recently, of 10 reps or fewer. The app takes 90% of the estimated 1RM as the training max.',
-          'Press <b>Start block</b>. Week 1, Day 1 opens on Today.'
+          '<b>Work through the three steps on Today.</b> First your units and bodyweight (chin-ups need it), then how many days a week you train and how long a session can be. The preview shows each day, its exercises and about how long it takes; the heavier weeks at the end of the block trim the lowest-priority work so the session still fits.',
+          '<b>Give each main lift a starting max</b>, in one of three ways: type a <b>heavy set</b> you did recently, of 10 reps or fewer; run the <b>test week</b> (a heavy triple on each lift); or type the training max yourself. The app takes 90% of the estimated 1RM. The block does not start until all four are in, because every main-lift weight comes from them.',
+          'Press <b>Start block</b>. Week 1, Day 1 opens on Today.',
+          'Then, in Settings, set your <b>bar and plates</b>, so the plate line under each set is right, and your <b>weight jumps</b>: how much a weight goes up for each kind of kit. Look at your gym\'s dumbbells and pin stacks. One exercise can have its own jump in Library.'
         ]) +
         '<p class="hint">Accessory weights start blank. In your first session, enter the weight you use; the app writes it into the weeks ahead.</p>') +
       card('Logging a session (Today)',
         list('ul', [
-          'At the top, <b>How are you today?</b> asks four quick questions (sleep, stress, soreness, motivation, 1 to 5). It does not change the plan; Progress sets it beside how your sessions went. Tap <b>Not today</b> to leave it.',
+          'Tap <b>How are you today?</b> at the top to answer four quick questions (sleep, stress, soreness, motivation, 1 to 5). It does not change the plan; Progress sets it beside how your sessions went. It is optional: leave it closed and nothing is recorded.',
           'Work down the page. The open card shows <b>Next</b>: the set to do, its weight and the plates on each side. The session title says about how long the session takes.',
           '<b>Short on time today?</b> (under the session title) fits this one session into the time you have: the main lifts stay as written, and the lowest-priority accessories are paired into supersets, trimmed or left out. Anything already logged stays. <b>Back to the full session</b> undoes it, and the rest of the block is unchanged.',
           'Two exercises joined with a bracket are a <b>superset</b>: one set of each in turn, resting after the pair. With a training partner, take one machine each and swap.',
@@ -4614,7 +4948,7 @@ details.info .row{margin-top:10px}
         ])) +
       card('How you progress',
         list('ul', [
-          '<b>Main lifts:</b> after each Realization week, open Progress, <b>AMRAP &amp; ledger</b>, and tap <b>Apply</b>. New TM = old TM + (AMRAP reps − the standard) × the increment. The standard is the wave\'s number (10, 8, 5 or 3); the increment per rep is in Settings (' + big + ' for squat and deadlift, ' + small + ' for bench and press by default), and only 10 reps over the standard count. Fewer reps than the standard lowers the TM: that is the method correcting itself.',
+          '<b>Main lifts:</b> when you finish a Realization session, the summary shows your <b>new training max</b>: tap <b>Apply</b>. If you close it first, Today keeps offering it, and it is always in Progress, <b>AMRAP &amp; ledger</b>. New TM = old TM + (AMRAP reps − the standard) × the increment. The standard is the wave\'s number (10, 8, 5 or 3); the increment per rep is in Settings (' + big + ' for squat and deadlift, ' + small + ' for bench and press by default), and only 10 reps over the standard count. Fewer reps than the standard lowers the TM: that is the method correcting itself.',
           '<b>Accessories:</b> once every set reaches the <b>top of its rep range</b>, the weight goes up one jump next time and the reps start again at the bottom. The card tells you when you have earned it.',
           '<b>Deload weeks</b> never move anything.',
           '<b>Progress</b> also charts every exercise, your estimated 1RM (from the final set of each main-lift session) and your personal bests, and shows this week\'s sets on a body map: each muscle fills in as its planned sets are done (tap one for the count).'
@@ -4622,10 +4956,10 @@ details.info .row{margin-top:10px}
       card('The tabs',
         list('ul', [
           '<b>Today</b>: the session to do now.',
-          '<b>Block</b>: all 16 weeks. Change an exercise, its sets, reps or weight for every week at once, and use ▲▼ to change the order (main lifts stay first).',
+          '<b>Block</b>: all 16 weeks. It opens on the session you are training. Change an exercise, its sets, reps or weight and it saves for that week; <b>Apply to all 16 weeks</b> takes it to the rest of the block without touching sessions you have trained. ▲▼ change the order (main lifts stay first).',
           '<b>Progress</b>: training maxes, charts, personal bests, and the AMRAP ledger where you apply a new TM.',
-          '<b>Library</b>: every exercise, with its kit, weight jump and rep range. A change here follows the exercise wherever it is in the plan.',
-          '<b>Setup</b>: training days and session length, training maxes, units, plates, rest timer, theme, and your data. This guide is here too. A new session length applies from the next session; the number of days changes at the start of the next block.',
+          '<b>Library</b>: every exercise, with a search by name, muscle or kit. Tap one to see its form video and change its weight jump or rep range. A change here follows the exercise wherever it is in the plan.',
+          '<b>Setup</b>: training days and session length, training maxes, units, plates, rest timer, theme, and your data. Everything here saves as you change it. This guide is here too. A new session length applies from the next session; the number of days changes at the start of the next block.',
           'Block, Progress, Library and Setup each have a row of <b>section buttons</b> at the top that stays there as you scroll: tap one to go straight to that part.',
           'On a card in Today, <b>More</b> has a <b>pinned note</b> (seat height, grip: it shows every time you do that exercise), <b>Swap</b> (for this session or from now on), <b>Skip</b> with a reason, the order buttons and <b>Clear exercise</b>. Main lifts cannot be swapped or skipped, because their AMRAP sets your max.'
         ])) +
@@ -4823,40 +5157,41 @@ details.info .row{margin-top:10px}
       '<div class="row"><button type="button" class="small" data-action="short-cancel">Cancel</button></div></div>';
   }
 
-  function newCycleCard() {
-    var props = cycleProposals();
-    var tw = state.testWeek;
-    // Before the first block: a first start, with or without a test week. Otherwise the next cycle.
+  function startRowsHtml(props) {
     var fresh = !started();
-    var nextN = fresh ? (state.cycle || 1) : (state.cycle || 1) + 1;
-    var loggedDays = Object.keys(state.logs || {}).filter(function (k) { return state.logs[k] && state.logs[k].date; }).length;
-    var from = '';
-    return '<section class="card newcycle"><h2>' + (fresh ? 'Start your block' : 'Start cycle ' + nextN) + '</h2>' +
+    return '<div class="scroll"><table class="table nc-table"><thead><tr><th>Lift</th><th>Heavy set (' + U() + ' × reps)</th><th>Training max</th></tr></thead><tbody>' +
+      props.map(function (pp) {
+        var r = pp.result;
+        return '<tr class="nc-row" data-lift="' + esc(pp.name) + '"><td>' + esc(pp.name) + (fresh ? '' : '<div class="hint sm">TM now ' + (pp.tm === null ? '–' : fmt(pp.tm)) + '</div>') + '</td>' +
+          '<td><div class="nc-res"><input type="number" inputmode="decimal" step="0.5" min="0" class="nc-kg" aria-label="' + esc(pp.name) + ' weight" placeholder="' + U() + '" value="' + (r ? r.kg : '') + '">' +
+          '<span>×</span><input type="number" inputmode="numeric" step="1" min="1" class="nc-reps" aria-label="' + esc(pp.name) + ' reps" placeholder="–" value="' + (r ? r.reps : '') + '"></div>' +
+          '<div class="hint sm nc-src">' + esc(resultSource(pp)) + '</div></td>' +
+          '<td><input type="number" inputmode="decimal" step="0.5" min="0" class="nc-tm" aria-label="' + esc(pp.name) + ' training max" data-lift="' + esc(pp.name) + '" value="' + (pp.start === null ? '' : pp.start) + '"></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function startToolsHtml() {
+    return '<div class="row wrap">' + (state.testWeek
+      ? '<button type="button" data-action="tw-back">Back to the test week</button><button type="button" data-action="tw-cancel">Cancel test week</button>'
+      : '<button type="button" data-action="test-week">Run a test week first</button>') +
+      '<button type="button" data-action="upload-results">Upload results (CSV)</button>' +
+      (state.ui.tab !== 'setup' ? '<button type="button" data-action="tab" data-tab="setup">1RM calculator</button>' : '') +
+      '<input type="file" id="results-file" accept=".csv,text/csv" hidden></div>';
+  }
+
+  // The next cycle's start card (week 16, or a test week before it). The first start is welcomeView().
+  function newCycleCard() {
+    var props = cycleProposals(), tw = state.testWeek, nextN = (state.cycle || 1) + 1;
+    return '<section class="card newcycle"><h2>Start cycle ' + nextN + '</h2>' +
       '<p class="hint">Choose how many days a week you can train and how long a session can be. ' +
       'The four main lifts (squat, bench press, deadlift, overhead press) are trained once a week each: two a day on 2 days, one a day on 4. ' +
       'Accessories are fixed weights that go up when every set reaches the top of its range.' +
-      (fresh ? '' : ' Weights carry over from what you are lifting now, and so do exercises you swapped in "from now on" when the number of days stays the same.') + '</p>' +
-      from + planPickHtml() +
+      ' Weights carry over from what you are lifting now, and so do exercises you swapped in "from now on" when the number of days stays the same.</p>' +
+      planPickHtml() +
       '<p class="hint">Starting training max is 90% of a recent 1RM — the method\'s rule. Give each lift a result: run the <b>test week</b>, <b>upload</b> an exported log, type a heavy set you did recently (10 reps or fewer), or give a 1RM in the <b>1RM calculator</b> in Setup. ' +
-      (fresh ? 'Without one it starts from the maxes shown.' : 'Without one, it suggests the lower of your current TM and 90% of your best set from the last six logged weeks.') +
-      ' You can still change any number before you start.</p>' +
+      'Without one, it suggests the lower of your current TM and 90% of your best set from the last six logged weeks. You can still change any number before you start.</p>' +
       (tw ? '<p class="hint"><b>Test week in progress</b> — day ' + (Math.min(tw.day || 0, testDays().length - 1) + 1) + ' of ' + testDays().length + '.</p>' : '') +
-      '<div class="scroll"><table class="table nc-table"><thead><tr><th>Lift</th><th>Result (' + U() + ' × reps)</th><th>Start at</th></tr></thead><tbody>' +
-      props.map(function (pp) {
-        var r = pp.result;
-        return '<tr class="nc-row" data-lift="' + esc(pp.name) + '"><td>' + esc(pp.name) + '<div class="hint sm">' + (fresh ? 'Max' : 'TM') + ' now ' + (pp.tm === null ? '–' : fmt(pp.tm)) + '</div></td>' +
-          '<td><div class="nc-res"><input type="number" inputmode="decimal" step="0.5" min="0" class="nc-kg" placeholder="' + U() + '" value="' + (r ? r.kg : '') + '">' +
-          '<span>×</span><input type="number" inputmode="numeric" step="1" min="1" class="nc-reps" placeholder="–" value="' + (r ? r.reps : '') + '"></div>' +
-          '<div class="hint sm nc-src">' + esc(resultSource(pp)) + '</div></td>' +
-          '<td><input type="number" step="0.5" min="0" class="nc-tm" data-lift="' + esc(pp.name) + '" value="' + (pp.start === null ? '' : pp.start) + '"></td></tr>';
-      }).join('') + '</tbody></table></div>' +
-      '<div class="row">' + (tw
-        ? '<button type="button" data-action="tw-back">Back to the test week</button><button type="button" data-action="tw-cancel">Cancel test week</button>'
-        : '<button type="button" data-action="test-week">Run a test week first</button>') +
-      '<button type="button" data-action="upload-results">Upload results (CSV)</button>' +
-      (state.ui.tab !== 'setup' ? '<button type="button" data-action="tab" data-tab="setup">1RM calculator</button>' : '') +
-      '<input type="file" id="results-file" accept=".csv,text/csv" hidden></div>' +
-      '<div class="row"><button type="button" class="primary" data-action="' + (fresh ? 'begin-block' : 'start-cycle') + '">' + (fresh ? 'Start block' : 'Start cycle ' + nextN) + '</button></div></section>';
+      startRowsHtml(props) + startToolsHtml() +
+      '<div class="row"><button type="button" class="primary" data-action="start-cycle">Start cycle ' + nextN + '</button></div></section>';
   }
 
   /* ---------------- skipping an exercise ---------------- */
@@ -4897,6 +5232,8 @@ details.info .row{margin-top:10px}
     { id: 'drive', label: 'Motivation', short: 'motivation', lo: 'none', hi: 'keen' }
   ];
   var readyOpen = false;
+  // The session whose questions have been opened (view state, not saved).
+  var readyShown = null;
   function readinessKey(week, day, cycle) { return (cycle || state.cycle || 1) + '|' + week + '|' + day; }
   function readinessFor(week, day, cycle) { return (state.readiness || {})[readinessKey(week, day, cycle)] || null; }
   function readinessScore(r) {
@@ -4916,6 +5253,10 @@ details.info .row{margin-top:10px}
       return '<div class="card ready ready-done"><p class="ready-line">Readiness <b>' + score + '</b> / 5 · ' +
         READINESS.map(function (q) { return q.short + ' ' + r[q.id]; }).join(' · ') +
         ' <button type="button" class="small" data-action="ready-edit">Change</button></p>' + lowNote + '</div>';
+    }
+    if (!answered && readyShown !== readinessKey(week, day)) {
+      return '<div class="card ready ready-closed"><button type="button" class="ready-open" data-action="ready-open" aria-expanded="false">' +
+        '<b>How are you today?</b><span class="hint sm">Four taps, optional</span><span aria-hidden="true">▾</span></button></div>';
     }
     return '<div class="card ready"><h2>How are you today?</h2><p class="hint">Four taps, 5 is the good end of each. It does not change the plan; it lets you see how your sessions track your sleep and stress.</p>' +
       READINESS.map(function (q) {
@@ -4944,6 +5285,7 @@ details.info .row{margin-top:10px}
     var k = readinessKey(state.cursor.week, state.cursor.day);
     var r = state.readiness[k] || {};
     if (a === 'ready-skip') { r = { skipped: true }; readyOpen = false; }
+    else if (a === 'ready-open') { readyShown = k; paintReadiness(); return; }
     else if (a === 'ready-edit') { readyOpen = true; paintReadiness(); return; }
     else if (a === 'ready-done') { readyOpen = false; paintReadiness(); return; }
     else {
@@ -5233,10 +5575,11 @@ details.info .row{margin-top:10px}
       (gone.length ? ' Left out this week to fit the time: ' + esc(gone.join(', ')) + '. Change the session length in Setup.' : '') + '</p>';
   }
 
-  function readSlotEdits() {
+  // only: one card (a change to it saves itself); without it, every card of the day.
+  function readSlotEdits(only) {
     var week = state.ui.blockWeek, day = state.ui.blockDay;
     var dayName = state.programme.days[day].name;
-    document.querySelectorAll('.card.slotedit').forEach(function (card) {
+    (only ? [only] : [].slice.call(document.querySelectorAll('.card.slotedit'))).forEach(function (card) {
       var id = card.dataset.slot;
       var patch = {};
       var mv = card.querySelector('.s-move');
@@ -5590,9 +5933,26 @@ details.info .row{margin-top:10px}
     download(new Blob([csv], { type: 'text/csv' }), (CFG.file ? CFG.file + '-log' : 'validus-log') + '.csv');
   }
 
+  // A box typed in and not yet saved. iOS does not always take the focus out of a box when a button
+  // is tapped, so its change can come late or never: the tap saves it first.
+  var typedBox = null;
+  function flushTyped() {
+    var t = typedBox;
+    typedBox = null;
+    if (!t || !t.isConnected) { return; }
+    if (t.closest('.slotedit')) { saveSlotCard(t.closest('.slotedit')); } else { saveSetup(t); }
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.tagName === 'INPUT' && t.type !== 'checkbox' && t.closest('.slotedit, .settings-card')) { typedBox = t; }
+  });
+  document.addEventListener('change', function (e) { if (e.target === typedBox) { typedBox = null; } else { flushTyped(); } }, true);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { flushTyped(); } });
+
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!btn) { return; }
+    flushTyped();
     var a = btn.dataset.action;
     if (a === 'cell' || a === 'step' || a === 'kg-add' || a === 'log-set' || a === 'clear-set') { setAction(btn, a); return; }
     if (a === 'prog-view') { state.ui.progView = btn.dataset.view; save(); render(); return; }
@@ -5617,10 +5977,17 @@ details.info .row{margin-top:10px}
       // A different tab opens at its top (it used to keep the last tab's scroll, so a long Library
       // left Setup open at its bottom). Tapping the tab you are on leaves you where you are.
       var newTab = btn.dataset.tab !== state.ui.tab;
+      // Block opens on the session you are training, not on the week it was last left at.
+      if (newTab && btn.dataset.tab === 'block' && started()) { state.ui.blockWeek = state.cursor.week; state.ui.blockDay = state.cursor.day; }
       state.ui.tab = btn.dataset.tab; save(); render();
       if (newTab) { window.scrollTo(0, 0); }
-    } else if (a === 'ready' || a === 'ready-skip' || a === 'ready-edit' || a === 'ready-done') {
+    } else if (a === 'ready' || a === 'ready-open' || a === 'ready-skip' || a === 'ready-edit' || a === 'ready-done') {
       readinessAction(btn, a);
+    } else if (a === 'lib-toggle') {
+      var item = btn.closest('.lib-item'), lk = nameKey(item.dataset.movement);
+      libOpen[lk] = !libOpen[lk];
+      item.querySelector('.lib-body').hidden = !libOpen[lk];
+      btn.setAttribute('aria-expanded', String(libOpen[lk]));
     } else if (a === 'clear-exercise') {
       clearExercise(btn.dataset.slot);
     } else if (a === 'clear-undo') {
@@ -5651,7 +6018,6 @@ details.info .row{margin-top:10px}
       });
       syncBlockAll();
     } else if (a === 'block-move') {
-      readSlotEdits();
       moveSlot(state.ui.blockDay, btn.dataset.slot, Number(btn.dataset.dir), state.ui.blockWeek);
       save(); render();
     } else if (a === 'test-week') {
@@ -5659,9 +6025,11 @@ details.info .row{margin-top:10px}
     } else if (a === 'tw-next' || a === 'tw-prev') {
       state.testWeek.day = Math.max(0, (state.testWeek.day || 0) + (a === 'tw-next' ? 1 : -1)); save(); render();
     } else if (a === 'tw-done') {
-      state.ui.tab = 'setup'; save(); render();
+      if (started()) { state.ui.tab = 'setup'; } else { state.testWeek.aside = true; state.ui.wizStep = 3; }
+      save(); render(); window.scrollTo(0, 0);
       toast('Test logged — check the starting maxes, then start ' + (started() ? 'cycle ' + ((state.cycle || 1) + 1) : 'your block'));
     } else if (a === 'tw-back') {
+      delete state.testWeek.aside;
       state.ui.tab = 'today'; save(); render();
     } else if (a === 'tw-cancel') {
       state.testWeek = null;
@@ -5695,10 +6063,19 @@ details.info .row{margin-top:10px}
       delete state.short[shortKey(state.cursor.week, state.cursor.day)];
       save(); render();
       toast('Back to the full session');
+    } else if (a === 'wiz-unit') {
+      setStartUnit(btn.dataset.v); save(); render();
+    } else if (a === 'wiz-next' || a === 'wiz-back') {
+      var bad = a === 'wiz-next' ? wizProblem(wizStep()) : '';
+      if (bad) { wizSay(bad); return; }
+      state.ui.wizStep = wizStep() + (a === 'wiz-next' ? 1 : -1);
+      save(); render(); window.scrollTo(0, 0);
     } else if (a === 'begin-block') {
+      var short = wizProblem(3);
+      if (short) { wizSay(short); return; }
       var btms = {};
       document.querySelectorAll('.nc-tm').forEach(function (el) { var v = num(el.value); if (v !== null) { btms[el.dataset.lift] = v; } });
-      beginBlock(btms); save(); render();
+      beginBlock(btms); save(); render(); window.scrollTo(0, 0);
       toast('Block started — week 1, Day 1');
     } else if (a === 'start-cycle') {
       var tms = {};
@@ -5746,9 +6123,7 @@ details.info .row{margin-top:10px}
     } else if (a === 'skip-back') {
       readSession(); swapOpen = null; skipOpen = null; moveOpen = null; save(); retreat(); save(); render();
     } else if (a === 'block-day') {
-      readSlotEdits(); state.ui.blockDay = Number(btn.dataset.day); save(); render();
-    } else if (a === 'save-slots') {
-      readSlotEdits(); save(); render(); toast('Week ' + state.ui.blockWeek + ' saved');
+      state.ui.blockDay = Number(btn.dataset.day); save(); render();
     } else if (a === 'push-all') {
       readSlotEdits();
       var week = state.ui.blockWeek, dayName = state.programme.days[state.ui.blockDay].name;
@@ -5795,45 +6170,6 @@ details.info .row{margin-top:10px}
       state.ui.blockWeek = startWeek; state.ui.blockDay = startDay;
       state.ui.tab = 'today'; save(); render();
       toast('Starting at ' + programme().days[startDay].name + ', Week ' + startWeek);
-    } else if (a === 'save-setup') {
-      // What the bar and plate boxes showed, taken before the unit can change: a value is
-      // stored only if it was edited, so switching kg to lb does not save the kg bar as pounds.
-      var shown = { bar: barKg(), ez: ezKg(), trap: trapKg(), plates: plateList().join(',') };
-      // Checked first, so a bad plate list leaves nothing half-saved.
-      var plBox = document.getElementById('in-plates'), plateNums = null;
-      if (plBox) {
-        var list = plBox.value.split(/[,\s]+/).map(Number).filter(function (x) { return x > 0; });
-        if (!list.length) { toast('Type at least one plate, like 20, 10, 5, 2.5'); return; }
-        plateNums = list.filter(function (x, i) { return list.indexOf(x) === i; }).sort(function (x, y) { return y - x; });
-      }
-      document.querySelectorAll('.in-tm').forEach(function (el) {
-        var v = num(el.value); if (v !== null) { state.lifts[Number(el.dataset.i)].tm = v; }
-      });
-      document.querySelectorAll('.in-inc').forEach(function (el) {
-        var v = num(el.value); if (v !== null) { state.lifts[Number(el.dataset.i)].inc = v; }
-      });
-      document.querySelectorAll('.in-step').forEach(function (el) {
-        var v = num(el.value); if (v !== null && v > 0) { state.settings.increments[el.dataset.equip] = v; }
-      });
-      // Not every screen has every field (the machine plan has no maxes, bodyweight or nutrition).
-      var fieldValue = function (id) { var el = document.getElementById(id); return el ? el.value : null; };
-      state.settings.unit = fieldValue('in-unit') || state.settings.unit;
-      var r = num(fieldValue('in-round')); if (r > 0) { state.settings.rounding = r; }
-      var bw = num(fieldValue('in-bw')); if (bw !== null) { state.settings.bodyweight = bw; }
-      var m = num(fieldValue('in-maint')); if (m !== null) { state.settings.maintenance = m; }
-      var su = num(fieldValue('in-surplus')); if (su !== null) { state.settings.surplus = su; }
-      var bar = num(fieldValue('in-bar')); if (bar !== null && bar >= 0 && bar !== shown.bar) { state.settings.barWeight = bar; }
-      if (plateNums && plateNums.join(',') !== shown.plates) { state.settings.plates = plateNums; }
-      var ez = num(fieldValue('in-ez')); if (ez !== null && ez >= 0 && ez !== shown.ez) { state.settings.ezBarWeight = ez; }
-      var trap = num(fieldValue('in-trap')); if (trap !== null && trap >= 0 && trap !== shown.trap) { state.settings.trapBarWeight = trap; }
-      {
-        var rm = num(fieldValue('in-rest-main')); if (rm !== null && rm >= 15 && rm !== restMain()) { state.settings.restMain = rm; }
-        var ra = num(fieldValue('in-rest-acc')); if (ra !== null && ra >= 15 && ra !== restAcc()) { state.settings.restAcc = ra; }
-        var snd = document.getElementById('in-rest-sound'); if (snd) { state.settings.restSound = snd.checked; }
-        var awake = document.getElementById('in-awake'); if (awake) { state.settings.keepAwake = awake.checked; }
-        var th = fieldValue('in-theme'); if (th === 'dark' || th === 'light' || th === 'auto') { state.settings.theme = th; }
-      }
-      save(); render(); toast('Saved');
     } else if (a === 'apply-tm') {
       var lname = btn.dataset.lift, tm = Number(btn.dataset.tm);
       if (btn.dataset.k !== undefined) {
@@ -5844,7 +6180,14 @@ details.info .row{margin-top:10px}
         if (btn.dataset.reps !== undefined && btn.dataset.reps !== '') { state.tracker[btn.dataset.k] = Number(btn.dataset.reps); }
       }
       state.lifts.forEach(function (l) { if (nameKey(l.name) === nameKey(lname)) { l.tm = tm; } });
-      save(); render(); toast(lname + ' TM → ' + fmt(tm));
+      save(); render();
+      var sumTm = document.querySelector('#sess-summary .sum-tm[data-week]');
+      if (sumTm) { sumTm.outerHTML = summaryTmHtml(Number(sumTm.dataset.week), Number(sumTm.dataset.day)); }
+      toast(lname + ' TM → ' + fmt(tm));
+    } else if (a === 'tm-later') {
+      state.tmLater = state.tmLater || {};
+      btn.dataset.k.split('~').forEach(function (k) { state.tmLater[k] = true; });
+      save(); render(); toast('It stays in Progress, under AMRAP & ledger');
     } else if (a === 'export') {
       backupNow('', function (ok) { render(); toast(ok ? 'Backup saved' : 'No backup was saved'); });
     } else if (a === 'rm-manual-toggle') {
@@ -5866,7 +6209,7 @@ details.info .row{margin-top:10px}
         return x.n + ' ' + fmt(l ? l.tm : 0) + ' → ' + fmt(tmFromResult(effortResult(x.e)));
       }).join(', ') + '? The waves and supports follow them from your next session.')) { return; }
       todo.forEach(function (x) { rmApply(x.n, x.e.kg, x.e.eff, effortSource(x.e)); });
-      save(); render(); toast(todo.length + ' training max' + (todo.length === 1 ? '' : 'es') + (startCardShown() ? ' set in the start card' : ' updated'));
+      save(); render(); toast(todo.length + ' training max' + (todo.length === 1 ? '' : 'es') + (startCardShown() ? ' set in ' + startWord() : ' updated'));
     } else if (a === 'rm-mode') {
       state.ui.rmMode = btn.dataset.mode; save(); render();
     } else if (a === 'rm-use') {
@@ -5879,7 +6222,7 @@ details.info .row{margin-top:10px}
       if (startCardShown()) {
         state.cycleResults = state.cycleResults || {};
         state.cycleResults[rname] = { kg: rkg, reps: rreps, source: rrepsEl ? 'calculator' : 'your 1RM' };
-        save(); render(); toast(rname + ': start at ' + fmt(rr.tm) + ' ' + U() + ' (in the start card)');
+        save(); render(); toast(rname + ': start at ' + fmt(rr.tm) + ' ' + U() + ' (in ' + startWord() + ')');
       } else {
         var rl = state.lifts.filter(function (l) { return nameKey(l.name) === nameKey(rname); })[0];
         if (!rl) { return; }
@@ -6012,6 +6355,20 @@ details.info .row{margin-top:10px}
     else if (e.target.classList && (e.target.classList.contains('nc-kg') || e.target.classList.contains('nc-reps'))) { ncResultInput(e.target); }
     else if (e.target.classList && (e.target.classList.contains('tw-kg') || e.target.classList.contains('tw-reps'))) { twInput(e.target.closest('.testlift')); }
     else if (e.target.classList && (e.target.classList.contains('rm-kg') || e.target.classList.contains('rm-reps'))) { rmInput(e.target); }
+    else if (e.target.id === 'wiz-bw') {
+      var wbw = num(e.target.value);
+      if (wbw > 0) { state.settings.bodyweight = wbw; state.bwSet = true; } else { delete state.bwSet; }
+      wizSay(''); save();
+    }
+    else if (e.target.classList && e.target.classList.contains('nc-tm') && !started()) {
+      var tv = num(e.target.value), tn = e.target.dataset.lift;
+      state.startTm = state.startTm || {};
+      if (tv > 0) { state.startTm[tn] = { tm: tv, on: resultKey((state.cycleResults || {})[tn]) }; } else { delete state.startTm[tn]; }
+      wizSay(''); save();
+      var tpp = cycleProposals().filter(function (x) { return nameKey(x.name) === nameKey(tn); })[0];
+      e.target.closest('tr').querySelector('.nc-src').textContent = resultSource(tpp);
+    }
+    else if (e.target.id === 'lib-q') { libQuery = e.target.value; filterLibrary(); }
     else if (e.target.classList && e.target.classList.contains('lib-inc')) { libIncInput(e.target); }
     else if (e.target.closest && e.target.closest('.editor')) {
       // A weight you typed for a set is yours: carrying the previous set's weight
@@ -6034,6 +6391,7 @@ details.info .row{margin-top:10px}
     save();
     var src = el.parentNode.querySelector('.inc-src');
     if (src) { src.textContent = incSourceLabel(name); }
+    paintLibMeta(name);
   }
 
   // A rep scheme typed in Library. Saved on change, not on each key, and patched in place (a
@@ -6049,6 +6407,7 @@ details.info .row{margin-top:10px}
       var back = base ? propagateScheme(name, before, base) : 0;
       save();
       if (src) { src.textContent = !base ? 'no scheme (timed or yours): the slot keeps its numbers' : templateSlotFor(name) ? 'from the plan' : 'from the library'; }
+      paintLibMeta(name);
       if (back) { toast(name + ': back to ' + base[0] + '–' + base[1] + ' in ' + back + ' place' + (back === 1 ? '' : 's') + ' in your plan'); }
       return;
     }
@@ -6061,6 +6420,7 @@ details.info .row{margin-top:10px}
     var n = propagateScheme(name, before, [lo, hi, rir]);
     save();
     if (src) { src.textContent = 'set by you'; }
+    paintLibMeta(name);
     toast(name + ': ' + lo + '–' + hi + (NO_RANGE_RIR ? '' : ' at RIR ' + rir) + (n ? ', updated in ' + n + ' place' + (n === 1 ? '' : 's') + ' in your plan' : ''));
   }
 
@@ -6081,10 +6441,10 @@ details.info .row{margin-top:10px}
       if (addBox) { addBox.hidden = t.value !== '__add__'; }
     }
     else if (t.id === 'chart-ex') { state.ui.chartEx = t.value; state.ui.chartMetric = null; save(); render(); }
-    else if (t.id === 'block-week') { readSlotEdits(); state.ui.blockWeek = Number(t.value); save(); render(); }
+    else if (t.id === 'block-week') { state.ui.blockWeek = Number(t.value); save(); render(); }
     else if (t.classList.contains('s-group')) {
-      readSlotEdits();
       var card = t.closest('.slotedit');
+      readSlotEdits(card);
       var first = movementsIn(t.value)[0];
       if (first) {
         setOverride(state.ui.blockWeek, state.programme.days[state.ui.blockDay].name, card.dataset.slot, applyScheme({ movement: first.name }, exerciseScheme(first.name)));
@@ -6109,8 +6469,10 @@ details.info .row{margin-top:10px}
     }
     else if (t.classList.contains('s-move') || t.classList.contains('s-loadkind') ||
       t.classList.contains('s-loadlift') || t.classList.contains('s-equip')) {
-      readSlotEdits(); save(); render();
+      readSlotEdits(t.closest('.slotedit')); save(); render(); toast('Week ' + state.ui.blockWeek + ' saved');
     }
+    else if (t.closest('.slotedit')) { saveSlotCard(t.closest('.slotedit')); }
+    else if (t.closest('.settings-card')) { saveSetup(t); }
     else if (t.id === 'results-file') {
       var rf = t.files[0];
       if (rf) {

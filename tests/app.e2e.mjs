@@ -37,6 +37,7 @@ const newPage = async (ctx) => {
   const pg = await (ctx || await browser.newContext({ acceptDownloads: true })).newPage();
   pg.on('pageerror', e => { throw new Error('Page error: ' + e.message); });
   pg.on('dialog', d => d.accept());
+  pg.setDefaultTimeout(8000);
   return pg;
 };
 // Hidden editor inputs are set directly, firing the events a real edit does.
@@ -68,6 +69,8 @@ const newPage = async (ctx) => {
       // These tests were written for the plan in full (3 days, no time limit), so Start block takes
       // that unless a test chose its own days and length first (page.ownPlan).
       if (typeof sel === 'string' && /begin-block|start-cycle/.test(sel) && !this.ownPlan) { await fullPlan(this); }
+      else if (typeof sel === 'string' && /begin-block/.test(sel)) { await toMaxes(this, true); }
+      else if (typeof sel === 'string' && /test-week/.test(sel)) { await toMaxes(this); }
       const r = await origClick.call(this, sel, o);
       if (typeof sel === 'string' && /tab-block|block-day/.test(sel)) {
         await this.evaluate(() => { const b = document.querySelector('[data-action="block-all"][data-mode="expand"]'); if (b) { b.click(); } });
@@ -78,11 +81,33 @@ const newPage = async (ctx) => {
   
   await probe.close();
 }
+// The set-up up to its last step, for the tests that are about what comes after it: the test
+// lifter's bodyweight, and (fill) a starting max for each lift that has none yet.
+const LIFTER = { Squat: '155', 'Bench press': '120', Deadlift: '180', 'Overhead press': '65' };
+async function toMaxes(pg, fill, plan) {
+  await pg.evaluate(([lifter, fill, plan]) => {
+    const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    const next = () => document.querySelector('[data-action="wiz-next"]');
+    const bw = document.getElementById('wiz-bw');
+    if (bw) { if (!bw.value) { set(bw, '83'); } next().click(); }
+    if (next()) {
+      if (plan) { for (const s of ['[data-action="plan-days"][data-v="3"]', '[data-action="plan-min"][data-v="0"]']) { const b = document.querySelector(s); if (b && !b.classList.contains('on')) { b.click(); } } }
+      next().click();
+    }
+    if (fill) { document.querySelectorAll('.nc-row').forEach(r => { const t = r.querySelector('.nc-tm'); if (!t.value) { set(t, lifter[r.dataset.lift]); } }); }
+  }, [LIFTER, fill, plan]);
+}
 async function fullPlan(pg) {
-  await pg.evaluate(() => {
-    const d = document.querySelector('[data-action="plan-days"][data-v="3"]'); if (d && !d.classList.contains('on')) { d.click(); }
-    const m = document.querySelector('[data-action="plan-min"][data-v="0"]'); if (m && !m.classList.contains('on')) { m.click(); }
-  });
+  if (await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('validus-v1') || 'null'); return !!s && s.started; })) {
+    await pg.evaluate(() => {
+      const d = document.querySelector('[data-action="plan-days"][data-v="3"]'); if (d && !d.classList.contains('on')) { d.click(); }
+      const m = document.querySelector('[data-action="plan-min"][data-v="0"]'); if (m && !m.classList.contains('on')) { m.click(); }
+    });
+    return;
+  }
+  // A test that stopped on the last step chose its plan before the lengths were set here.
+  await pg.evaluate(() => { while (document.querySelector('[data-action="wiz-back"]') && !document.querySelector('.plan-pick')) { document.querySelector('[data-action="wiz-back"]').click(); } });
+  await toMaxes(pg, true, true);
 }
 const st3 = (pg) => pg.evaluate(() => JSON.parse(localStorage.getItem('validus-v1')));
 const tmOf = (pg, lift) => pg.locator('.nc-row[data-lift="' + lift + '"] .nc-tm').inputValue();
@@ -98,13 +123,34 @@ await page.goto(V3);
 ok((await page.title()) === 'Validus Training v1', 'the page is titled Validus Training v1');
 ok((await page.locator('header .sub').textContent()) === '16-week block · v1', 'and its header says v1');
 ok((await page.locator('.sess-title').textContent()) === 'Set up your block', 'it opens on a set-up screen, not on a session');
-ok((await page.locator('.newcycle h2').textContent()) === 'Start your block', 'with a Start your block card');
+ok((await page.locator('.sess-kicker').textContent()) === 'Step 1 of 3' && (await page.locator('.wiz h2').textContent()) === 'About you', 'one step at a time, starting with you');
 ok((await page.locator('.card.slot').count()) === 0, 'and no session to log yet');
-ok((await page.locator('.nc-row').evaluateAll(els => els.map(e => e.dataset.lift))).join() === 'Squat,Overhead press,Bench press,Deadlift',
-  'four main lifts to set — no fifth max for a lift nothing is a percentage of');
 ok((await page.locator('[data-action="upload-legacy"], [data-action="legacy-browser"]').count()) === 0, 'and nothing to bring in from another app');
+ok((await page.locator('#wiz-bw').inputValue()) === '', 'bodyweight is blank, not a made-up 80');
+await page.click('[data-action="wiz-next"]');
+ok((await page.locator('.wiz-msg').textContent()) === 'Type your bodyweight to go on.', 'and it has to be given');
+await page.fill('#wiz-bw', '8');
+await page.click('[data-action="wiz-next"]');
+ok((await page.locator('.wiz-msg').textContent()).includes('does not look right in kilograms'), 'a slip like 8 kg is caught');
+await page.fill('#wiz-bw', '83');
+await page.reload();
+ok((await page.locator('#wiz-bw').inputValue()) === '83', 'closing the app half way loses nothing');
+await page.click('[data-action="wiz-next"]');
+ok((await page.locator('.wiz h2').textContent()) === 'Your training week' && (await page.locator('.plan-pick .pp-day').count()) === 3, 'step 2 is the days and time, with the preview');
+await page.click('[data-action="wiz-back"]');
+ok((await page.locator('#wiz-bw').inputValue()) === '83', 'Back keeps what was typed');
+await page.click('[data-action="wiz-next"]');
+await page.click('[data-action="wiz-next"]');
+ok((await page.locator('.nc-row').evaluateAll(els => els.map(e => e.dataset.lift))).join() === 'Squat,Overhead press,Bench press,Deadlift',
+  'step 3 has four main lifts to set — no fifth max for a lift nothing is a percentage of');
+ok((await page.locator('.nc-tm').evaluateAll(els => els.map(e => e.value))).join('') === '', 'all blank: the example maxes are never offered as yours');
+await page.evaluate(() => document.querySelector('[data-action="begin-block"]').click());
+ok((await page.locator('.wiz-msg').textContent()).startsWith('Still needed: squat, overhead press, bench press, deadlift.'), 'and the block does not start without them');
+ok(!(await st3(page)).started, 'nothing has started');
 await tapTab(page, 'setup');
-ok((await page.locator('.newcycle').count()) === 1 && (await page.locator('#start-week').count()) === 0, 'Setup shows the same card, and no jump-to-week before the block has started');
+ok((await page.locator('.newcycle').count()) === 0 && (await page.locator('.pending-card').count()) === 1 && (await page.locator('#start-week').count()) === 0 && (await page.locator('.in-tm').count()) === 0, 'Setup points back to the set-up, with no maxes or jump-to-week before the block has started');
+await tapTab(page, 'progress');
+ok((await page.locator('main').textContent()).includes('Nothing to show yet'), 'and so does Progress');
 await tapTab(page, 'block');
 ok((await page.locator('.card.slotedit').count()) === 6, 'Block previews the template: Day 1 has six slots');
 ok((await page.locator('main').textContent()).includes('Overhead press') && !(await page.locator('main').textContent()).includes('Hack squat'), 'overhead press in, hack squat out');
@@ -112,7 +158,6 @@ await tapTab(page, 'today');
 
 // a typed result sets the start; a single is its own 1RM
 const row = (lift) => page.locator('.nc-row[data-lift="' + lift + '"]');
-ok((await tmOf(page, 'Squat')) === '155', 'with no result the maxes shown are the starting defaults');
 await row('Squat').locator('.nc-kg').fill('140');
 await row('Squat').locator('.nc-reps').fill('3');
 ok((await tmOf(page, 'Squat')) === '138.5', 'squat 140 × 3 (e1RM 154) → 138.5');
@@ -169,7 +214,7 @@ await tapTab(page, 'library');
 const lib = await page.locator('main').textContent();
 ok(['Nordic curl', 'Front squat', 'Bayesian cable curl', 'Hang power clean', 'Box jump', 'Ski erg'].every(n => lib.includes(n)), 'the updated library is in Library');
 ok(!lib.includes('Spanish squat') && !lib.includes('Assisted pull-up'), 'and the two removed exercises are not offered');
-const benchRow = page.locator('.libtable tr', { hasText: 'Bench press' }).first();
+const benchRow = page.locator('.lib-item[data-movement="Bench press"]');
 ok((await benchRow.locator('a.vidlink').getAttribute('href')) === 'https://www.youtube.com/results?search_query=' + encodeURIComponent('Bench press exercise form'), 'a main lift\'s form link is a YouTube search, like every other exercise');
 ok(!lib.includes('Bench Press') && !lib.includes('Overhead Press') && !lib.includes('Incline Bench'), 'no Title Case lift names left in the Library');
 ok(lib.toUpperCase().includes('POWER'), 'with a Power group');
@@ -179,6 +224,7 @@ await page.close();
 console.log('A test week to start with');
 const tw = await newPage();
 await tw.goto(V3);
+await toMaxes(tw, true);
 await tw.click('[data-action="test-week"]');
 ok((await tw.locator('.sess-kicker').textContent()) === 'Test week · Day 1 of 3', 'the test week runs on Today');
 ok((await tw.locator('.tags .pill').first().textContent()) === 'Before your block', 'and says it comes before the block');
@@ -195,9 +241,9 @@ ok((await tw.locator('.sess-title').textContent()) === 'Bench press test', 'Day 
 await tw.click('[data-action="tw-next"]');
 ok((await tw.locator('.sess-title').textContent()) === 'Deadlift test', 'Day 3 is deadlift');
 await tw.click('[data-action="tw-done"]');
-ok((await tw.locator('section.card').first().getAttribute('class')).includes('newcycle'), 'Done goes back to the card');
+ok((await tw.locator('section.card').first().getAttribute('class')).includes('newcycle'), 'Done goes back to the maxes');
 ok((await tmOf(tw, 'Squat')) === '138.5' && (await srcOf(tw, 'Squat')).startsWith('test week'), 'squat starts from the test result');
-ok((await tmOf(tw, 'Deadlift')) === '180', 'and the untested lifts keep their default');
+ok((await tmOf(tw, 'Deadlift')) === '180', 'and the untested lifts keep what was typed');
 ok(Object.keys((await st3(tw)).logs).length === 0, 'the test week never writes into the log');
 await tw.click('[data-action="begin-block"]');
 s3 = await st3(tw);
@@ -214,6 +260,7 @@ await twc.close();
 console.log('Results from an uploaded log');
 const up = await newPage();
 await up.goto(V3);
+await toMaxes(up);
 const logCsv = ['Week,Day,Movement,Set,kg,Reps',
   '3,Day 1,Squat,5,130,8', '7,Day 3,Deadlift,5,127.5,15', '9,Day 1,Overhead Press,1,50,8', '9,Day 3,Deadlift,6,125,10',
   '10,Day 1,Squat,6,122.5,7', '10,Day 2,Bench Press,6,100,6', '10,Day 2,Hanging knee raise,1,,12', '10,Day 1,Hack squat,skipped,,,Out of time'].join('\n');
@@ -387,11 +434,12 @@ ok(platedNames.every(n => /squat|press|deadlift|row|lunge|thrust|curl|raise|clea
 await tapTab(pp, 'setup');
 ok((await pp.inputValue('#in-bar')) === '20' && (await pp.inputValue('#in-plates')) === '25, 20, 15, 10, 5, 2.5, 1.25', 'Setup starts with a 20 kg bar and the usual plates');
 await pp.fill('#in-plates', 'abc');
-await pp.click('#save-setup');
+await pp.press('#in-plates', 'Tab');
 ok(await toastHas(pp, 'Type at least one plate'), 'a plate list with no numbers is refused');
+ok((await pp.inputValue('#in-plates')) === '25, 20, 15, 10, 5, 2.5, 1.25', 'and the box goes back to the plates it had');
 await pp.fill('#in-bar', '15');
 await pp.fill('#in-plates', '1.25, 20, 5, 2.5, 10, 20');
-await pp.click('#save-setup');
+await pp.press('#in-plates', 'Tab');
 const sset = await st3(pp);
 ok(sset.settings.barWeight === 15 && JSON.stringify(sset.settings.plates) === '[20,10,5,2.5,1.25]', 'a 15 kg bar and plates saved sorted, heaviest first, without repeats');
 await tapTab(pp, 'today');
@@ -423,7 +471,7 @@ await chin.locator('.editor:visible .in-kg').fill(String(bwt + 7.5));
 ok((await chin.locator('.editor:visible .ed-plates').textContent()) === 'On the belt: 5 + 2.5', 'with 7.5 added it shows the plates for the belt: 5 + 2.5 (one stack, not a pair)');
 await tapTab(pp, 'setup');
 await pp.fill('#in-ez', '7.5');
-await pp.click('#save-setup');
+await pp.press('#in-ez', 'Tab');
 const ezs = await st3(pp);
 ok(ezs.settings.ezBarWeight === 7.5 && ezs.settings.trapBarWeight === undefined, 'the EZ bar weight is a setting, saved when changed (the trap bar, untouched, is not stored)');
 await tapTab(pp, 'today');
@@ -439,7 +487,6 @@ await lbp.goto(V3);
 await lbp.click('[data-action="begin-block"]');
 await tapTab(lbp, 'setup');
 await lbp.selectOption('#in-unit', 'lb');
-await lbp.click('#save-setup');
 await tapTab(lbp, 'today');
 const lbs = lbp.locator('.card.slot.main').first();
 await lbs.locator('.setcell').first().click();
@@ -453,6 +500,7 @@ await lbp.close();
 console.log('1RM calculator');
 const rmp = await newPage();
 await rmp.goto(V3);
+await toMaxes(rmp);
 ok((await rmp.locator('.newcycle').textContent()).includes('1RM calculator'), 'the start card points to the 1RM calculator');
 await rmp.locator('.newcycle button', { hasText: '1RM calculator' }).click();
 ok(await rmp.locator('.rm-card').isVisible(), 'which opens Setup, where the calculator is');
@@ -470,8 +518,10 @@ await rmRow('Squat').locator('.rm-kg').fill('');
 ok((await rmOut('Squat')) === '', 'clearing the box clears the answer');
 await rmRow('Squat').locator('.rm-kg').fill('150');
 await rmRow('Squat').locator('button').click();
-ok(await rmp.locator('.newcycle .nc-row[data-lift="Squat"] .nc-tm').inputValue() === '135', 'Use as start puts 135 into the start card');
-ok((await rmp.locator('.newcycle .nc-row[data-lift="Squat"] .nc-src').textContent()).startsWith('your 1RM'), 'and says it came from a 1RM you gave');
+ok((await rmRow('Squat').locator('.tm-now').textContent()) === 'Start at 135', 'Use as start sets the squat to start at 135');
+await tapTab(rmp, 'today');
+ok((await tmOf(rmp, 'Squat')) === '135' && (await srcOf(rmp, 'Squat')).startsWith('your 1RM'), 'the set-up shows it, and says it came from a 1RM you gave');
+await tapTab(rmp, 'setup');
 let rms = await st3(rmp);
 ok(JSON.stringify(rms.cycleResults.Squat) === '{"kg":150,"reps":1,"source":"your 1RM"}', 'stored as a single, which is its own 1RM (no Epley on top)');
 ok(rms.started === false, 'the block has not started — it only filled in the result');
@@ -487,11 +537,14 @@ await rmRow('Bench press').locator('button').click();
 ok(await toastHas(rmp, 'Over 10 reps'), 'and Use says so instead of saving it');
 await rmRow('Bench press').locator('.rm-reps').fill('5');
 await rmRow('Bench press').locator('button').click();
-ok((await rmp.locator('.newcycle .nc-row[data-lift="Bench press"] .nc-tm').inputValue()) === '105', 'a valid set goes to the start card: 105');
-ok((await rmp.locator('.newcycle .nc-row[data-lift="Bench press"] .nc-src').textContent()).startsWith('calculator'), 'labelled as from the calculator');
+await tapTab(rmp, 'today');
+ok((await tmOf(rmp, 'Bench press')) === '105', 'a valid set goes to the set-up: 105');
+ok((await srcOf(rmp, 'Bench press')).startsWith('calculator'), 'labelled as from the calculator');
+await tapTab(rmp, 'setup');
 await rmRow('Deadlift').locator('button').click();
 ok(await toastHas(rmp, 'Enter the weight'), 'Use with nothing typed asks for the weight');
 await rmp.locator('.rm-mode button', { hasText: 'I know my 1RM' }).click();
+await tapTab(rmp, 'today');
 await rmp.click('[data-action="begin-block"]');
 rms = await st3(rmp);
 ok(rms.started && rms.lifts.find(l => l.name === 'Squat').tm === 135 && rms.lifts.find(l => l.name === 'Bench press').tm === 105, 'Start block begins with the training maxes the calculator gave');
@@ -691,11 +744,12 @@ await rp.close();
 // while the start card is up, a result already in it is not offered twice
 const rb = await newPage();
 await rb.goto(V3);
+await toMaxes(rb);
 await rb.locator('.nc-row[data-lift="Squat"] .nc-kg').fill('150');
 await rb.locator('.nc-row[data-lift="Squat"] .nc-reps').fill('3');
 await tapTab(rb, 'setup');
 at = await auto(rb, 'Squat');
-ok(at.includes('150 × 3') && at.includes('in the start card') && (await rb.locator('.rm-auto[data-lift="Squat"] button').count()) === 0, 'a result already typed into the start card is shown, with no second button');
+ok(at.includes('150 × 3') && at.includes('in your set-up') && (await rb.locator('.rm-auto[data-lift="Squat"] button').count()) === 0, 'a result already typed into the start card is shown, with no second button');
 ok((await rb.locator('[data-action="rm-auto-all"]').count()) === 0, 'and with nothing else to read there is no "use all"');
 await rb.close();
 
@@ -896,7 +950,7 @@ ok(await rt.locator('#rest-bar').count() === 0 || await rt.locator('#rest-bar').
 await tapTab(rt, 'setup');
 await rt.locator('#in-rest-acc').fill('120');
 await rt.locator('#in-rest-main').fill('240');
-await rt.click('#save-setup');
+await rt.locator('#in-rest-main').press('Tab');
 const rtSet = (await st3(rt)).settings;
 ok(rtSet.restAcc === 120 && rtSet.restMain === 240 && rtSet.restSound === true, 'Setup saves the two rest times and the sound setting');
 await tapTab(rt, 'today');
@@ -1186,7 +1240,7 @@ ok(guideText.includes('Add it to your home screen') && guideText.includes('Start
 ok((await gd.locator('.newcycle').count()) === 0 && (await gd.locator('#save-setup').count()) === 0, 'the guide shows no settings');
 ok(guideText.includes('2.5 kg for squat and deadlift, 1.25 kg for bench and press'), 'the increments it quotes are in the unit in use');
 await gd.click('[data-action="setup-view"][data-view="settings"]');
-ok((await gd.locator('.newcycle').count()) === 1 && (await gd.locator('.guide').count()) === 0, 'Settings shows the settings again');
+ok((await gd.locator('.settings-card').count()) === 1 && (await gd.locator('.guide').count()) === 0, 'Settings shows the settings again');
 await gd.reload();
 await tapTab(gd, 'setup');
 ok((await gd.locator('[data-action="setup-view"][data-view="settings"]').getAttribute('aria-selected')) === 'true', 'and Setup stays on the view last chosen');
@@ -1237,7 +1291,6 @@ await tapTab(ui, 'setup');
 ok(await ui.locator('#in-awake').isChecked(), 'keeping the screen on is on by default');
 ok(await ui.locator('#in-theme').count() === 0, 'the plain build has no theme choice (the look brings it)');
 await ui.locator('#in-awake').uncheck();
-await ui.click('#save-setup');
 ok((await st3(ui)).settings.keepAwake === false, 'and it can be turned off');
 // history comes in the order of the plan
 await tapTab(ui, 'progress');
@@ -1285,7 +1338,7 @@ ok(blk.movement === 'Lat pulldown' && blk.reps === 8 && blk.repsTop === 12 && bl
 ok((await sc.locator('.card.slotedit[data-slot="a5"] .s-reps').inputValue()) === '8' && (await sc.locator('.card.slotedit[data-slot="a5"] .s-reps-top').inputValue()) === '12', 'and the boxes show it');
 // changing a range by hand still sticks
 await sc.locator('.card.slotedit[data-slot="a5"] .s-reps-top').fill('10');
-await sc.click('[data-action="save-slots"]');
+await sc.locator('.card.slotedit[data-slot="a5"] .s-reps-top').press('Tab');
 ok((await st3(sc)).programme.weekOverrides[1]['Day 1'].slots.a5.repsTop === 10, 'a range typed in Block is kept');
 await sc.close();
 
@@ -1499,6 +1552,8 @@ console.log('Readiness, pinned notes, Clear exercise, Copy session');
   const rd = await newPage(ctx);
   await rd.goto(V3);
   await rd.click('[data-action="begin-block"]');
+  ok(await rd.locator('.card.ready .ready-open').count() === 1 && await rd.locator('.card.ready .ready-b').count() === 0, 'before the session there is one line, and the questions are behind it');
+  await rd.click('[data-action="ready-open"]');
   ok(await rd.locator('.card.ready').count() === 1 && (await rd.locator('.card.ready h2').textContent()) === 'How are you today?', 'Today asks how you are before the session');
   ok(await rd.locator('.card.ready .ready-b').count() === 20, 'four questions, 1 to 5 each');
   for (const [q, v] of [['sleep', 2], ['stress', 1], ['sore', 3]]) { await rd.click(`[data-action="ready"][data-q="${q}"][data-v="${v}"]`); }
@@ -1600,25 +1655,160 @@ console.log('Bars pinned to what is visible (iOS keyboard bug)');
 
 
 // ---------------------------------------------------------------- days and session length
+console.log('A new training max is offered');
+{
+  const am = await newPage();
+  await am.goto(V3);
+  await am.click('[data-action="begin-block"]');
+  const goAm = async (w, d) => { await am.evaluate(([w, d]) => { const s = JSON.parse(localStorage.getItem('validus-v1')); s.cursor = { week: w, day: d }; s.ui.tab = 'today'; localStorage.setItem('validus-v1', JSON.stringify(s)); }, [w, d]); await am.reload(); };
+  const logMain = (extra) => am.evaluate((extra) => document.querySelectorAll('.card.slot.main').forEach(c => c.querySelectorAll('.editor').forEach(ed => {
+    const el = ed.querySelector('.in-reps'); el.value = Number(ed.dataset.treps) + (ed.dataset.amrap === '1' ? extra : 0);
+    el.dispatchEvent(new Event('input', { bubbles: true })); ed.querySelector('[data-action="log-set"]').click();
+  })), extra);
+  await goAm(2, 0); await logMain(3);
+  await am.click('[data-action="finish-session"]');
+  ok(!(await am.locator('#sess-summary .sum-tm').isVisible()), 'an ordinary week offers none');
+  await goAm(3, 0); await logMain(3);
+  ok(await am.locator('.tm-card').count() === 0, 'nor does Today while that session is still open: the set could be corrected');
+  await am.click('[data-action="finish-session"]');
+  const rows = am.locator('#sess-summary .tm-due');
+  const inc = (await st3(am)).lifts.find(l => l.name === 'Squat').inc;
+  ok((await rows.count()) === 2 && (await rows.first().innerText()).replace(/\s+/g, ' ').includes('Squat 155 → ' + (155 + 3 * inc)), 'finishing a Realization session offers both: ' + (await rows.first().innerText()).replace(/\s+/g, ' '));
+  ok((await am.locator('.tm-card .tm-due').count()) === 2, 'and Today offers them too, if the summary is closed first');
+  await rows.first().locator('button').click();
+  let as = await st3(am);
+  ok(as.lifts.find(l => l.name === 'Squat').tm === 155 + 3 * inc && as.trackerBase['0|Squat'] === 155, 'one tap applies it, the same as the ledger');
+  ok((await am.locator('#sess-summary .tm-due').first().innerText()).includes('applied') && (await am.locator('#sess-summary .tm-due button').count()) === 1, 'the summary says so, and the other is still there');
+  ok((await am.locator('.tm-card .tm-due').count()) === 1, 'Today drops the one applied');
+  await am.evaluate(() => document.querySelector('#sess-summary').remove());
+  await am.click('[data-action="tm-later"]');
+  ok((await am.locator('.tm-card').count()) === 0 && (await st3(am)).lifts.find(l => l.name === 'Overhead press').tm === 65, 'Not now puts it away and changes nothing');
+  await am.reload();
+  ok((await am.locator('.tm-card').count()) === 0, 'and it stays away');
+  await am.setViewportSize({ width: 390, height: 844 });
+  await tapTab(am, 'progress');
+  await am.click('[data-action="prog-view"][data-view="amrap"]');
+  const box = await am.locator('.ledger [data-action="apply-tm"][data-lift="Overhead press"]').first().boundingBox();
+  ok(box.x >= 0 && box.x + box.width <= 390, 'the ledger still has it, with Apply on the screen of a phone (' + Math.round(box.x) + ' to ' + Math.round(box.x + box.width) + ' of 390)');
+  // The calculator reads the same all-out set, so using it settles the offer instead of adding to it.
+  await am.evaluate(() => { const s = JSON.parse(localStorage.getItem('validus-v1')); delete s.tmLater; s.cursor = { week: 3, day: 1 }; s.ui.tab = 'today'; localStorage.setItem('validus-v1', JSON.stringify(s)); });
+  await am.reload();
+  ok((await am.locator('.tm-card .tm-due').count()) === 1, 'the press is on offer again');
+  await tapTab(am, 'setup');
+  const pressBox = am.locator('.in-tm[data-i="' + (await st3(am)).lifts.findIndex(l => l.name === 'Overhead press') + '"]');
+  await pressBox.fill('70'); await pressBox.press('Tab');
+  await tapTab(am, 'today');
+  ok((await am.locator('.tm-card').count()) === 0, 'a training max set by hand settles it: the same set is not added twice');
+  await am.close();
+}
+
+console.log('Block and Setup save themselves');
+{
+  const sv = await newPage();
+  await sv.goto(V3);
+  await sv.click('[data-action="begin-block"]');
+  await tapTab(sv, 'block');
+  await sv.selectOption('#block-week', '9');
+  await sv.click('[data-action="block-day"][data-day="2"]');
+  await tapTab(sv, 'today');
+  await tapTab(sv, 'block');
+  ok((await sv.inputValue('#block-week')) === '1' && (await st3(sv)).ui.blockDay === 0, 'Block opens on the session being trained, not where it was left');
+  ok((await sv.locator('.block-state').textContent()).startsWith('This is your next session.'), 'and says so');
+  ok((await sv.locator('[data-action="save-slots"]').count()) === 0, 'there is no Save button to miss');
+  const card = sv.locator('.card.slotedit[data-slot="a1"]');
+  const volBefore = await sv.locator('.block-vol').textContent();
+  await card.locator('.s-sets').fill('5');
+  await card.locator('.s-sets').press('Tab');
+  const wk1 = (await st3(sv)).programme.weekOverrides[1]['Day 1'].slots;
+  ok(wk1.a1.sets === 5, 'a changed box is saved');
+  ok(Object.keys(wk1).join() === 'a1', 'and only that exercise: the others are not pinned to this week');
+  ok((await card.locator('.sum-load').textContent()).startsWith('5 × ') && (await sv.locator('.block-vol').textContent()) !== volBefore, 'the summary and the sets by group follow');
+  // iOS can keep the focus in the box when a button is tapped: no change event comes first.
+  await sv.evaluate(() => {
+    const el = document.querySelector('.card.slotedit[data-slot="a2"] .s-sets');
+    el.value = '4'; el.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#tab-setup').click();
+  });
+  ok((await st3(sv)).programme.weekOverrides[1]['Day 1'].slots.a2.sets === 4, 'an edit still in its box is saved when a tab is tapped');
+  await sv.fill('#in-bw', '91');
+  await sv.press('#in-bw', 'Tab');
+  ok((await st3(sv)).settings.bodyweight === 91 && (await sv.locator('#nutrition-out').textContent()).includes('182 – 200 g/day'), 'Setup saves a box as it is changed, and the protein target follows');
+  await sv.fill('#in-bw', '');
+  await sv.press('#in-bw', 'Tab');
+  ok((await st3(sv)).settings.bodyweight === 91 && (await sv.inputValue('#in-bw')) === '91', 'a box left blank goes back to what it was');
+  ok((await sv.locator('#save-setup').count()) === 0, 'and Setup has no Save button either');
+  await sv.close();
+}
+
+console.log('Finding an exercise in the Library');
+{
+  const lq = await newPage();
+  await lq.goto(V3);
+  await lq.click('[data-action="begin-block"]');
+  await tapTab(lq, 'library');
+  ok((await lq.locator('.lib-count').textContent()) === '142 exercises' && (await lq.locator('.lib-body:visible').count()) === 0, 'every exercise is one line');
+  await lq.fill('#lib-q', 'CHEST dumb');
+  const names = await lq.locator('.lib-item:visible .lib-name').allTextContents();
+  ok(names.length > 1 && names.length < 10 && names.every(n => /DB|dumbbell/i.test(n)), 'a search by muscle and kit (' + names.join(', ') + ')');
+  ok((await lq.locator('.lib-count').textContent()) === names.length + ' of 142 exercises' && !(await lq.locator('.subnav').isVisible()), 'with a count, and no buttons to groups that are hidden');
+  await lq.locator('.lib-item:visible .lib-head').first().click();
+  ok((await lq.locator('.lib-body:visible').count()) === 1, 'a tap opens it');
+  await lq.locator('.lib-item:visible .lib-inc').first().fill('1.5');
+  ok((await lq.locator('.lib-item:visible .lib-meta').first().textContent()).includes('+1.5 kg'), 'its line follows a change');
+  await tapTab(lq, 'today'); await tapTab(lq, 'library');
+  ok((await lq.inputValue('#lib-q')) === 'CHEST dumb' && (await lq.locator('.lib-item:visible').count()) === names.length, 'the search is still there after another tab');
+  await lq.fill('#lib-q', 'zzz');
+  ok((await lq.locator('.lib-count').textContent()).startsWith('Nothing found'), 'and nothing found says what to do');
+  await lq.close();
+}
+
+console.log('Setting up in pounds');
+{
+  const pd = await newPage();
+  pd.ownPlan = true;
+  await pd.goto(V3);
+  await pd.fill('#wiz-bw', '80');
+  await pd.setInputFiles('#import-file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...(await st3(pd)), started: true })) });
+  await pd.waitForSelector('.card.slot');
+  ok((await st3(pd)).started, 'a backup from another phone can be brought in on the first step');
+  await pd.evaluate(() => localStorage.clear()); await pd.reload();
+  await pd.fill('#wiz-bw', '80');
+  await pd.click('[data-action="wiz-unit"][data-v="lb"]');
+  ok((await pd.inputValue('#wiz-bw')) === '' && (await pd.locator('.wiz-bw').textContent()).includes('(lb)'), 'choosing pounds clears a bodyweight typed in kilograms');
+  await pd.fill('#wiz-bw', '180');
+  await pd.click('[data-action="wiz-next"]'); await pd.click('[data-action="wiz-next"]');
+  for (const [n, v] of [['Squat', 315], ['Overhead press', 135], ['Bench press', 225], ['Deadlift', 405]]) { await pd.fill(`.nc-row[data-lift="${n}"] .nc-tm`, String(v)); }
+  await pd.click('[data-action="begin-block"]');
+  const ps = await st3(pd);
+  ok(ps.started && ps.settings.unit === 'lb' && ps.settings.rounding === 5 && ps.settings.increments.dumbbell === 5 && ps.settings.bodyweight === 180, 'the block starts in pounds, with 5 lb rounding and pound jumps');
+  ok(!('startTm' in ps) && !('bwSet' in ps) && !('wizStep' in ps.ui), 'and the set-up leaves nothing behind');
+  await pd.close();
+}
+
 console.log('Training days and session length');
 {
   const tp = await newPage();
   tp.ownPlan = true;
   await tp.goto(V3);
+  await tp.fill('#wiz-bw', '83');
+  await tp.click('[data-action="wiz-next"]');
   const segs = async sel => (await tp.locator(sel + ' button').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
   const onSeg = async sel => (await tp.locator(sel + ' button.on').textContent()).replace(/\s+/g, ' ').trim();
-  ok((await segs('.pp-days')).join('|') === '2 days|3 days|4 days' && (await onSeg('.pp-days')) === '3 days', 'the start card asks for 2, 3 or 4 days, with 3 chosen');
+  ok((await segs('.pp-days')).join('|') === '2 days|3 days|4 days' && (await onSeg('.pp-days')) === '3 days', 'step 2 asks for 2, 3 or 4 days, with 3 chosen');
   ok((await segs('.pp-mins')).join('|') === '60 min tight|75 min|90 min|No limit' && (await onSeg('.pp-mins')) === '75 min', '3 days: 60 (tight), 75, 90 or no limit, with 75 chosen');
   ok((await tp.locator('.pp-day').count()) === 3 && /about 74 min/.test(await tp.locator('.pp-day').first().textContent()), 'the preview shows each day and its time');
   ok(/Pec fly machine 3 × 12–15 \+ Rear delt machine/.test(await tp.locator('.pp-day').nth(1).textContent()), 'and the supersets it needs');
+  await tp.click('[data-action="wiz-next"]');
   await tp.fill('.nc-row[data-lift="Squat"] .nc-tm', '130');
+  await tp.click('[data-action="wiz-back"]');
   await tp.click('[data-action="plan-days"][data-v="2"]');
   ok((await segs('.pp-mins')).join('|') === '75 min|90 min', '2 days offer 75 or 90 only (two main lifts a day)');
   ok(/Squat \+ Bench press/.test(await tp.locator('.pp-day').first().textContent()) && /Deadlift \+ Overhead press/.test(await tp.locator('.pp-day').nth(1).textContent()), '2 days: squat and bench, then deadlift and press');
   await tp.click('[data-action="plan-days"][data-v="4"]');
   ok((await segs('.pp-mins')).join('|') === '45 min|60 min|75 min|90 min', '4 days fit every length');
-  ok((await tmOf(tp, 'Squat')) === '130', 'a max typed in the card stays when the choice changes');
   await tp.click('[data-action="plan-min"][data-v="45"]');
+  await tp.click('[data-action="wiz-next"]');
+  ok((await tmOf(tp, 'Squat')) === '130', 'a max already typed stays when the days and time change');
   await tp.click('[data-action="begin-block"]');
   let s4 = await st3(tp);
   ok(s4.settings.days === 4 && s4.settings.minutes === 45 && s4.programme.days.length === 4, 'Start block builds 4 days of 45 minutes');
@@ -1630,7 +1820,6 @@ console.log('Training days and session length');
   await tapTab(tp, 'block');
   ok((await tp.locator('.daytab').count()) === 4 && /planned for 45/.test(await tp.locator('.block-fit').textContent()), 'Block has four days and says the time it is planned for');
   await tapTab(tp, 'today');
-  await tp.click('[data-action="ready-skip"]');
 
   // Short on time today: log a set of the RDL first, then ask for 30 minutes.
   const rdl = tp.locator('.card.slot[data-slot="rdl"]');
@@ -1674,7 +1863,6 @@ console.log('Training days and session length');
   t3.ownPlan = true;
   await t3.goto(V3);
   await t3.click('[data-action="begin-block"]');
-  await t3.click('[data-action="ready-skip"]');
   const ids = await t3.evaluate(() => [...document.querySelectorAll('.card.slot')].map(c => c.dataset.slot));
   ok(ids.join() === 'main,main2,a1,a2,a5', '3 days, 75 min, Day 1: squat, press, RDL, cable row and pulldown');
   await t3.click('[data-action="finish-session"]');

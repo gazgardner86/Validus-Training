@@ -3,7 +3,7 @@
  * up when there is signal; the cache answers when there isn't (gym basements, no reception).
  * Its scope is this project's folder only, so it never touches another app on the same site.
  */
-var CACHE = 'validus-202612220721';
+var CACHE = 'validus-202612220738';
 var ASSETS = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {

@@ -315,7 +315,7 @@
       name: 'Day 2',
       slots: [
         { id: 'main', kind: 'main', movement: 'Bench press', load: wave() },
-        { id: 'support', kind: 'support', movement: 'Chest-supported row', load: kgs(60), sets: 4, reps: 8, repsTop: 10, rir: 2,
+        { id: 'support', kind: 'support', movement: 'Chest-supported row', load: kgs(null), sets: 4, reps: 8, repsTop: 10, rir: 2,
           note: 'A pull in the main work, on fresh tissue, with no load on the lower back. It goes up when all four sets reach 10.' },
         // The machine in place of the cable fly and the rear delt machine in place
         // of the face pull: the two substitutions that were made in practice, and
@@ -484,6 +484,13 @@
         cable: 1.13,
         belt: 1.25,
         kettlebell: 4
+      },
+      // The same, for someone who picks pounds in the set-up: 2.5 lb plates each side, 5 lb between
+      // dumbbells, 2.5 lb stack add-ons. The increments per rep are the method's in pounds.
+      lb: {
+        rounding: 5,
+        lifts: [{ name: 'Squat', inc: 5 }, { name: 'Bench press', inc: 2.5 }, { name: 'Deadlift', inc: 5 }, { name: 'Overhead press', inc: 2.5 }],
+        increments: { barbell: 5, dumbbell: 5, machine: 2.5, cable: 2.5, belt: 2.5, kettlebell: 10 }
       },
       bodyweight: 80,
       maintenance: 2500,

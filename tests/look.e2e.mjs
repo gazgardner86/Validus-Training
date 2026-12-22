@@ -21,17 +21,25 @@ let browser;
 try { browser = await chromium.launch(); }
 catch { browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }); }
 
+// The set-up, step by step: bodyweight, days and time (minutes 0 is no limit), the four maxes.
+const setUp = (pg, minutes) => pg.evaluate((minutes) => {
+  const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const next = () => document.querySelector('[data-action="wiz-next"]').click();
+  set(document.getElementById('wiz-bw'), '80'); next();
+  if (minutes !== undefined) { document.querySelector('[data-action="plan-min"][data-v="' + minutes + '"]').click(); }
+  next();
+  const tm = { Squat: 100, 'Bench press': 70, Deadlift: 120, 'Overhead press': 45 };
+  document.querySelectorAll('.nc-tm').forEach(t => set(t, tm[t.dataset.lift]));
+}, minutes);
 const newPage = async () => {
   const pg = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   pg.on('pageerror', e => { throw new Error('Page error: ' + e.message); });
   pg.on('dialog', d => d.accept());
   await pg.goto(URL);
   // This file was written for the plan in full (3 days, no time limit).
-  await pg.evaluate(() => { const m = document.querySelector('[data-action="plan-min"][data-v="0"]'); if (m) { m.click(); } });
+  await setUp(pg, 0);
   await pg.click('[data-action="begin-block"]');
   await pg.waitForTimeout(300);
-  // The readiness card sits above the session; this file is about logging, so it is put away.
-  await pg.click('[data-action="ready-skip"]');
   return pg;
 };
 // A forced tap goes to the middle of the element; scroll it to the middle of the screen first, as a
@@ -306,6 +314,7 @@ const pw = await (await browser.newContext({ viewport: { width: 390, height: 844
 pw.on('pageerror', e => { throw new Error('Page error: ' + e.message); });
 pw.on('dialog', d => d.accept());
 await pw.goto(URL);
+await setUp(pw);
 await pw.click('[data-action="begin-block"]');
 await pw.waitForTimeout(300);
 await pw.locator('.card.slot[data-slot="main"] .jg-adjust').first().click({ force: true });
@@ -388,7 +397,6 @@ ok((await pt.evaluate(() => document.documentElement.getAttribute('data-theme'))
 await pt.click('#tab-setup');
 ok(await pt.locator('#in-theme').count() === 1, 'Setup offers a theme');
 await pt.selectOption('#in-theme', 'light');
-await pt.click('#save-setup');
 await pt.waitForTimeout(200);
 ok((await pt.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(243, 241, 234)', 'Light makes the page light');
 ok((await pt.locator('meta[name="theme-color"]').getAttribute('content')) === '#f3f1ea', 'and the browser bar');
@@ -396,7 +404,6 @@ await pt.reload();
 ok((await pt.evaluate(() => document.documentElement.getAttribute('data-theme'))) === 'light', 'it is remembered');
 await pt.click('#tab-setup');
 await pt.selectOption('#in-theme', 'auto');
-await pt.click('#save-setup');
 await pt.emulateMedia({ colorScheme: 'light' });
 await pt.waitForTimeout(150);
 ok((await pt.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(243, 241, 234)', 'Match my phone is light when the phone is');

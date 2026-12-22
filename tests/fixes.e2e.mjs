@@ -39,6 +39,16 @@ const logSet = (p, slot, i, w, reps) => p.evaluate(([s, i, w, r]) => {
 const logAll = async (p, slot, w, reps) => { const n = await p.locator(`.card.slot[data-slot="${slot}"] .editor`).count(); for (let i = 0; i < n; i++) { await logSet(p, slot, i, w, reps); } };
 const pick = (p, name) => p.evaluate(n => { const s = document.querySelector('.slotedit[data-slot="a1"] .s-move'); s.value = n; s.dispatchEvent(new Event('change', { bubbles: true })); }, name);
 
+// The set-up, step by step: bodyweight, days and time (minutes 0 is no limit), the four maxes.
+const setUp = (pg, minutes) => pg.evaluate((minutes) => {
+  const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const next = () => document.querySelector('[data-action="wiz-next"]').click();
+  set(document.getElementById('wiz-bw'), '80'); next();
+  if (minutes !== undefined) { document.querySelector('[data-action="plan-min"][data-v="' + minutes + '"]').click(); }
+  next();
+  const tm = { Squat: 100, 'Bench press': 70, Deadlift: 120, 'Overhead press': 45 };
+  document.querySelectorAll('.nc-tm').forEach(t => set(t, tm[t.dataset.lift]));
+}, minutes);
 const fresh = async (begin = true) => {
   const p = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   p.said = [];
@@ -46,9 +56,11 @@ const fresh = async (begin = true) => {
   p.on('dialog', d => { p.said.push(d.message()); d.accept(); });
   await p.goto(URL);
   if (begin) {
-    // Straight into a running block, however the start card is laid out.
-    await p.evaluate(() => { const b = document.querySelector('[data-action="begin-block"]'); if (b) { b.click(); } });
+    await setUp(p);
+    await act(p, 'begin-block');
     if (!(await st(p)).started) { throw new Error('the block did not start'); }
+    // The row has a weight in the plan, as it would after a first session.
+    await seed(p, "s.programme.days[1].slots.find(x=>x.id==='support').load.kg=60");
   }
   return p;
 };
@@ -181,7 +193,7 @@ Object.assign(TESTS, {
   },
   async 'The first test week'() {
     const p = await fresh(false);
-    await act(p, 'test-week');
+    await setUp(p); await act(p, 'test-week');
     for (let i = 0; i < 5; i++) { if (!(await act(p, 'tw-next'))) { break; } }
     await act(p, 'tw-done');
     ok((await p.textContent('.toast')).endsWith('then start your block'), 'ends with "start your block", not cycle 2');

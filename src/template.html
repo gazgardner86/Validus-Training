@@ -47,8 +47,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--o
 button.primary:hover{background:var(--accent-hover)}button.primary:active{background:var(--accent-press)}
 button.danger{color:var(--danger);border-color:var(--danger)}
 button.small{padding:4px 10px;font-size:12px;min-height:32px}
-input[type=number],input[type=text],select{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:0;padding:7px 9px;min-height:40px;font-size:15px;font-family:inherit}
-input[type=number]:hover,input[type=text]:hover,select:hover{border-color:color-mix(in srgb,var(--text) 45%,transparent)}
+input[type=number],input[type=text],input[type=search],select{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:0;padding:7px 9px;min-height:40px;font-size:15px;font-family:inherit}
+input[type=number]:hover,input[type=text]:hover,input[type=search]:hover,select:hover{border-color:color-mix(in srgb,var(--text) 45%,transparent)}
 input:focus-visible,select:focus-visible{border-color:var(--accent);outline-offset:0}
 select option{background:var(--bg);color:var(--text)}
 input[type=number]{width:84px}
@@ -357,17 +357,62 @@ label.check{display:flex;align-items:center;gap:6px}
 .skip-note{font-size:13px;font-weight:600;margin:8px 0}
 details.info .row{margin-top:10px}
 .logged-note{margin:0 0 12px}
-.libtable thead{display:none}
-.libtable,.libtable tbody,.libtable tr{display:block}
-.libtable tr{padding:10px 0;border-bottom:1px solid var(--line-soft)}
-.libtable td{display:block;border:0;padding:2px 0}
-.libtable td.lib-step,.libtable td.lib-type{display:inline-block;vertical-align:top;width:calc(50% - 6px)}
-.libtable td.lib-step{margin-right:8px}
-.libtable input,.libtable select{width:100%}
-.libtable td.lib-reps{margin:4px 0 6px}
+.lib-top input[type=search]{width:100%;min-height:48px;font-size:16px;-webkit-appearance:none;appearance:none}
+.lib-count{margin:8px 0 0}
+.lib-help{margin-top:6px}.lib-help summary{cursor:pointer;color:var(--muted);font-size:14px;min-height:32px}
+.lib-item{border-top:1px solid var(--line-soft)}
+.lib-item[hidden],.lib-group[hidden],.lib-body[hidden],.subnav[hidden]{display:none}
+.lib-head{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;min-height:52px;padding:8px 22px 8px 0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;text-transform:none;letter-spacing:0;position:relative}
+.lib-head::after{content:'▾';position:absolute;right:2px;top:50%;margin-top:-.7em;color:var(--muted)}
+.lib-head[aria-expanded="true"]::after{content:'▴'}
+.lib-name{font-weight:600;font-size:16px}
+.lib-meta{margin:0}
+.lib-body{padding:0 0 14px}
+.lib-body input,.lib-body select{width:100%}
+.lib-reps{margin:6px 0 10px}
+.lib-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lib-reps-row{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:6px;align-items:center}
 .lib-reps-row span{color:var(--muted);font-size:12px}
 .lib-lbl{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:500;margin-bottom:2px}
+/* set-up, one step at a time */
+.wiz-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 12px}
+.wiz-bar i{height:4px;border-radius:2px;background:var(--line)}
+.wiz-bar i.on{background:var(--accent)}
+.wiz-bw{display:block;margin-top:16px}
+.wiz-bw input{width:100%;min-height:52px;font-size:20px}
+.wiz-msg{margin:14px 0 0;font-weight:600;color:var(--danger,#a3412f)}
+.wiz-msg[hidden]{display:none}
+.wiz-nav{display:flex;gap:10px;margin-top:18px}
+.wiz-nav button{min-height:52px;padding:0 20px}
+.wiz-nav .primary{flex:1}
+.wiz-import{text-align:center}
+/* readiness, closed */
+.card.ready-closed{padding:0}
+.ready-open{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;text-transform:none;letter-spacing:0}
+.ready-open .hint{margin:0 0 0 auto}
+/* a new training max, on Today and in the summary */
+.tm-due{display:flex;align-items:center;gap:12px}
+.tm-due>div{flex:1;min-width:0}
+.sum-card .tm-due .primary,.tm-due .primary{width:auto;margin:0;min-height:44px;padding:0 18px;flex:none}
+.sum-tm[hidden]{display:none}
+/* the ledger on a phone: a block per lift, so Apply is on the screen (the nine columns ran off it) */
+@media (max-width:620px){
+.ledger thead{display:none}
+.ledger,.ledger tbody{display:block}
+.ledger tr{display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr;gap:4px 10px;align-items:start;padding:12px 0;border-top:1px solid var(--line-soft)}
+.ledger td{display:block;padding:0;border:0}
+.ledger td:nth-child(3){order:1;grid-column:span 2;font-weight:600;font-size:16px}
+.ledger td:nth-child(2){order:2;text-align:right;color:var(--muted)}
+.ledger td:nth-child(1){order:3;text-align:right;color:var(--muted);white-space:nowrap}
+.ledger td:nth-child(4){order:4}.ledger td:nth-child(5){order:5}.ledger td:nth-child(6){order:6}.ledger td:nth-child(8){order:7}
+.ledger td:nth-child(7){display:none}
+.ledger td:nth-child(9){order:8;grid-column:1/-1}
+.ledger td:nth-child(9):empty{display:none}
+.ledger td:nth-child(9) button{width:100%;min-height:44px}
+.ledger td:nth-child(4)::before,.ledger td:nth-child(5)::before,.ledger td:nth-child(6)::before,.ledger td:nth-child(8)::before{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.ledger td:nth-child(4)::before{content:'TM'}.ledger td:nth-child(5)::before{content:'Standard'}.ledger td:nth-child(6)::before{content:'AMRAP reps'}.ledger td:nth-child(8)::before{content:'New TM'}
+.ledger .tr-reps{width:100%}
+}
 </style>
 </head>
 <body>
